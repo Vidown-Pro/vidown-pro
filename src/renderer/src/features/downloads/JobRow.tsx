@@ -1,4 +1,4 @@
-import { ArrowDownToLine, ArrowUpToLine, CirclePlay, FolderOpen, MoreHorizontal, Pause, Play, RotateCcw, Trash2, X } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpToLine, CirclePlay, FolderOpen, MoreHorizontal, Pause, Play, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Job, JobAction } from '@shared/types'
 import { ProgressBar } from '@/components/ProgressBar'
@@ -60,6 +60,7 @@ function detail(job: Job): { text: string; tone?: 'error' | 'muted' } {
       return { text: 'Cancelled' }
     case 'completed':
       if (job.fileMissing) return { text: 'The file was moved or deleted', tone: 'error' }
+      if (job.alreadyExisted) return { text: 'A file with this name was already there — kept it, nothing was overwritten' }
       return { text: job.filePath ? `Saved as ${job.filePath.split(/[\\/]/).pop()}` : '' }
   }
 }
@@ -128,6 +129,14 @@ export function JobRow({ job }: { job: Job }): React.JSX.Element {
             <IconAction label="Show in folder" onClick={() => act(job, 'showInFolder')}>
               <FolderOpen />
             </IconAction>
+            {job.alreadyExisted && (
+              <IconAction
+                label="Replace with a fresh download"
+                onClick={() => confirm(`Download “${job.title}” again and overwrite the existing file?`) && act(job, 'replace')}
+              >
+                <RefreshCw />
+              </IconAction>
+            )}
           </>
         )}
         {(active || job.status === 'queued' || job.status === 'paused' || job.status === 'interrupted') && job.status !== 'pausing' && (

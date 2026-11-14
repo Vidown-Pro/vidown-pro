@@ -1,5 +1,6 @@
 import { join } from 'node:path'
-import type { AddRequest, DownloadOptions, Group, Job, JobStatus, Preview, Settings } from '@shared/types'
+import { optionsKey } from '@shared/presets'
+import type { AddRequest, Group, Job, JobStatus, Preview, Settings } from '@shared/types'
 
 const ILLEGAL = /[<>:"/\\|?*\x00-\x1f]/g // eslint-disable-line no-control-regex
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i
@@ -9,13 +10,6 @@ export function sanitizeFolderName(name: string): string {
   const s = name.replace(ILLEGAL, '_').slice(0, 120).replace(/[. ]+$/, '')
   if (!s) return 'Playlist'
   return RESERVED.test(s) ? `_${s}` : s
-}
-
-/** Only the fields that change the output file. */
-function optionsKey(o: DownloadOptions): string {
-  if (o.mode === 'audio') return `a|${o.audioFormat}|${o.audioFormat === 'mp3' ? o.mp3Kbps : ''}`
-  const s = o.subtitles
-  return `v|${o.maxHeight}|${o.container}|${s.enabled ? `${s.langs.join(',')}|${s.includeAuto}|${s.embed}` : ''}`
 }
 
 export function buildJobs(

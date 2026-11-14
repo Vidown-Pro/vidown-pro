@@ -55,6 +55,11 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
   }, [request, attempt])
 
   const preview = load.status === 'ready' ? load.preview : null
+  const savePreset = (name: string): void => {
+    saveSettings({ presets: [...settings.presets, { id: crypto.randomUUID(), name, builtIn: false, options }] })
+      .then(() => toast.success(`Saved preset “${name}”`))
+      .catch((e) => toast.error(errorMessage(e)))
+  }
   const count = preview?.kind === 'playlist' ? selected.size : 1
 
   const download = async (): Promise<void> => {
@@ -110,13 +115,22 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
           {preview?.kind === 'video' && (
             <div className="space-y-5">
               <VideoPreview video={preview} />
-              <OptionsPanel options={options} onChange={setOptions} heights={preview.heights} audioSizes={preview.audioSizes} durationSec={preview.durationSec} />
+              <OptionsPanel
+                options={options}
+                onChange={setOptions}
+                heights={preview.heights}
+                audioSizes={preview.audioSizes}
+                durationSec={preview.durationSec}
+                subtitleLangs={preview.subtitleLangs}
+                presets={settings.presets}
+                onSavePreset={savePreset}
+              />
             </div>
           )}
           {preview?.kind === 'playlist' && (
             <div className="space-y-5">
               <PlaylistPreview playlist={preview} selected={selected} onChange={setSelected} />
-              <OptionsPanel options={options} onChange={setOptions} heights={PLAYLIST_HEIGHTS} showSizes={false} />
+              <OptionsPanel options={options} onChange={setOptions} heights={PLAYLIST_HEIGHTS} showSizes={false} presets={settings.presets} onSavePreset={savePreset} />
             </div>
           )}
         </div>

@@ -1,9 +1,5 @@
-import { clsx, type ClassValue } from 'clsx'
-import { twMerge } from 'tailwind-merge'
-
-export function cn(...inputs: ClassValue[]): string {
-  return twMerge(clsx(inputs))
-}
+// shadcn's 'cn' package: clsx + tailwind-merge in one; the generated components import it directly
+export { cn } from 'cn'
 
 /** Strips Electron's "Error invoking remote method 'api:x': Error:" wrapper from IPC errors. */
 export function errorMessage(e: unknown): string {
