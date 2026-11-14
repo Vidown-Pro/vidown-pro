@@ -1,0 +1,38 @@
+import type {
+  AddRequest,
+  AddResult,
+  AppState,
+  BulkAction,
+  GroupAction,
+  JobAction,
+  JobsPatch,
+  PreviewResult,
+  Settings,
+  StatusInfo,
+  UpdateResult
+} from './types'
+
+export interface Api {
+  getState(): Promise<AppState>
+  preview(url: string, choice?: 'video' | 'playlist'): Promise<PreviewResult>
+  addJobs(req: AddRequest): Promise<AddResult>
+  jobAction(id: string, a: JobAction): Promise<void>
+  groupAction(id: string, a: GroupAction): Promise<void>
+  bulkAction(a: BulkAction): Promise<void>
+  updateSettings(patch: Partial<Settings>): Promise<Settings>
+  chooseFolder(): Promise<string | null>
+  updateYtDlp(): Promise<UpdateResult>
+  onJobs(cb: (p: JobsPatch) => void): () => void
+  onStatus(cb: (s: StatusInfo) => void): () => void
+}
+
+export type InvokeName = Exclude<keyof Api, 'onJobs' | 'onStatus'>
+export const invokeChannel = (name: InvokeName): string => 'api:' + name
+export const JOBS_EVENT = 'evt:jobs'
+export const STATUS_EVENT = 'evt:status'
+
+declare global {
+  interface Window {
+    api: Api
+  }
+}

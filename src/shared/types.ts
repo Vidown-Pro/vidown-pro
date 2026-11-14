@@ -1,0 +1,176 @@
+export type JobStatus =
+  | 'queued'
+  | 'starting'
+  | 'downloading'
+  | 'processing'
+  | 'pausing'
+  | 'paused'
+  | 'interrupted'
+  | 'completed'
+  | 'failed'
+  | 'cancelled'
+export type Container = 'mkv' | 'mp4' | 'webm'
+export type AudioFormat = 'm4a' | 'opus' | 'mp3'
+export interface SubtitleOptions {
+  enabled: boolean
+  langs: string[]
+  includeAuto: boolean
+  embed: boolean
+}
+export interface DownloadOptions {
+  mode: 'video' | 'audio'
+  maxHeight: number | null
+  container: Container
+  audioFormat: AudioFormat
+  mp3Kbps: 128 | 192
+  subtitles: SubtitleOptions
+}
+export type ErrorKind = 'network' | 'unavailable' | 'outdated' | 'botcheck' | 'disk' | 'unknown'
+export interface JobError {
+  kind: ErrorKind
+  message: string
+  details: string
+}
+export interface JobProgress {
+  downloaded: number
+  total?: number
+  totalIsEstimate: boolean
+  speed?: number
+  eta?: number
+  stage?: string
+}
+export interface Job {
+  id: string
+  groupId?: string
+  key: string // `${extractorKey}:${videoId}`, e.g. "Youtube:jNQXAC9IVRw"
+  url: string
+  title: string
+  uploader?: string
+  durationSec?: number
+  thumbnail?: string
+  options: DownloadOptions
+  formatId?: string
+  outDir: string
+  tempDir: string
+  filePath?: string
+  status: JobStatus
+  queueOrder: number
+  attempts: number
+  retryAt?: number
+  progress?: JobProgress
+  error?: JobError
+  alreadyExisted?: boolean
+  forceOverwrite?: boolean
+  resumeBytes?: number
+  fileMissing?: boolean
+  restartedFromZero?: boolean // resume couldn't continue the partial file
+  pid?: number
+  createdAt: number // epoch ms
+  startedAt?: number
+  finishedAt?: number
+}
+export interface Group {
+  id: string
+  url: string
+  title: string
+  uploader?: string
+  thumbnail?: string
+  createdAt: number
+}
+export interface Preset {
+  id: string
+  name: string
+  options: DownloadOptions
+  builtIn: boolean
+}
+export interface Settings {
+  downloadDir: string
+  defaultPresetId: string
+  maxConcurrent: number
+  playlistSubfolder: boolean
+  autoRetries: number
+  theme: 'system' | 'light' | 'dark'
+  notifications: boolean
+  presets: Preset[]
+  lastOptions?: DownloadOptions
+}
+export interface HeightOption {
+  height: number
+  size?: number // ≈ video at this height + best audio
+}
+export interface VideoPreview {
+  kind: 'video'
+  url: string
+  key: string
+  title: string
+  uploader?: string
+  durationSec?: number
+  uploadDate?: string // "YYYY-MM-DD"
+  thumbnail?: string
+  heights: HeightOption[]
+  audioSizes: { m4a?: number; opus?: number }
+  subtitleLangs: string[]
+  downloadedAt?: number
+}
+export interface PlaylistEntry {
+  key: string
+  url: string
+  title: string
+  durationSec?: number
+  thumbnail?: string
+  downloadedAt?: number
+}
+export interface PlaylistPreview {
+  kind: 'playlist'
+  url: string
+  title: string
+  uploader?: string
+  thumbnail?: string
+  entries: PlaylistEntry[]
+}
+export type Preview = VideoPreview | PlaylistPreview
+export type PreviewResult = { ok: true; preview: Preview } | { ok: false; error: JobError }
+export interface AddRequest {
+  url: string
+  selectedKeys?: string[]
+  options: DownloadOptions
+}
+export interface AddResult {
+  added: number
+  duplicates: number
+}
+export type JobAction =
+  | 'pause'
+  | 'resume'
+  | 'retry'
+  | 'cancel'
+  | 'remove'
+  | 'replace'
+  | 'open'
+  | 'showInFolder'
+  | 'moveTop'
+  | 'moveBottom'
+export type GroupAction = 'pause' | 'resume' | 'retry' | 'cancel' | 'remove'
+export type BulkAction = 'pauseAll' | 'resumeAll' | 'retryFailed'
+export interface ToolVersions {
+  ytdlp?: string
+  ffmpeg?: string
+  deno?: string
+}
+export interface StatusInfo {
+  online: boolean
+  tools: ToolVersions
+  interruptedOnStartup: number
+}
+export interface AppState {
+  jobs: Job[]
+  groups: Group[]
+  settings: Settings
+  status: StatusInfo
+}
+export interface JobsPatch {
+  upsert: Job[]
+  remove: string[]
+  groups?: Group[]
+}
+export type UpdateResult = { ok: true; version: string } | { ok: false; message: string }
