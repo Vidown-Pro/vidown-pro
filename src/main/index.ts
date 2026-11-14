@@ -1,4 +1,5 @@
-import { app, shell, BrowserWindow, dialog, net, Notification, type Tray } from 'electron'
+import { app, shell, screen, BrowserWindow, dialog, net, Notification, type Tray } from 'electron'
+import type { WindowAction } from '@shared/ipc'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { createEngine, type Engine } from './engine'
@@ -10,6 +11,7 @@ import icon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/icon.ico?asset'
 
 let win: BrowserWindow | null = null
+let mini: BrowserWindow | null = null
 let engine: Engine | null = null
 let tray: Tray | null = null
 let quitting = false
@@ -47,6 +49,65 @@ async function quitApp(): Promise<void> {
   app.exit()
 }
 
+const webPreferences = {
+  preload: join(__dirname, '../preload/index.js'),
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true
+}
+
+/** Both windows only ever show the app: no navigation away (a dropped link/file would load it and get window.api). */
+function guard(w: BrowserWindow): void {
+  w.webContents.setWindowOpenHandler((details) => {
+    if (details.url.startsWith('https://')) shell.openExternal(details.url)
+    return { action: 'deny' }
+  })
+  w.webContents.on('will-navigate', (e, url) => {
+    const devUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
+    if (!devUrl || !url.startsWith(devUrl)) e.preventDefault()
+  })
+}
+
+function load(w: BrowserWindow, hash = ''): void {
+  if (is.dev && process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
+  else w.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash: hash.slice(1) } : undefined)
+}
+
+/** Small always-on-top window with just the active downloads. */
+function toggleMini(): void {
+  if (mini && !mini.isDestroyed()) {
+    mini.close()
+    return
+  }
+  const { workArea } = screen.getPrimaryDisplay()
+  const width = 360
+  const height = 250
+  mini = new BrowserWindow({
+    width,
+    height,
+    x: workArea.x + workArea.width - width - 16,
+    y: workArea.y + workArea.height - height - 16,
+    frame: false,
+    resizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    show: false,
+    title: 'VIDown Pro — mini',
+    icon,
+    webPreferences
+  })
+  guard(mini)
+  mini.on('ready-to-show', () => mini?.showInactive())
+  mini.on('closed', () => (mini = null))
+  load(mini, '#mini')
+}
+
+function windowAction(a: WindowAction): void {
+  if (a === 'toggleMini') toggleMini()
+  else if (a === 'closeMini') mini?.close()
+  else showMain()
+}
+
 function createWindow(): BrowserWindow {
   const w = new BrowserWindow({
     width: 1100,
@@ -57,25 +118,11 @@ function createWindow(): BrowserWindow {
     autoHideMenuBar: true,
     title: 'VIDown Pro',
     icon,
-    webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
-    }
+    webPreferences
   })
 
   w.on('ready-to-show', () => w.show())
-  w.webContents.setWindowOpenHandler((details) => {
-    if (details.url.startsWith('https://')) shell.openExternal(details.url)
-    return { action: 'deny' }
-  })
-  // The window only ever shows the app. Without this, dropping a link or file on it navigates away,
-  // and the foreign page would get window.api through the preload.
-  w.webContents.on('will-navigate', (e, url) => {
-    const devUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
-    if (!devUrl || !url.startsWith(devUrl)) e.preventDefault()
-  })
+  guard(w)
 
   w.on('close', (e) => {
     if (quitting || !engine) return
@@ -94,8 +141,7 @@ function createWindow(): BrowserWindow {
     }
   })
 
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'])
-  else w.loadFile(join(__dirname, '../renderer/index.html'))
+  load(w)
   return w
 }
 
@@ -134,12 +180,13 @@ app.whenReady().then(async () => {
     return
   }
   log('info', 'started', { version: app.getVersion() })
-  registerIpc(engine, () => win)
+  registerIpc(engine, () => win, windowAction)
   const e = engine
   tray = createTray(
     trayIcon,
     {
       show: showMain,
+      mini: toggleMini,
       pauseAll: () => void e.bulkAction('pauseAll'),
       resumeAll: () => void e.bulkAction('resumeAll'),
       quit: () => void quitApp()

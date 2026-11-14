@@ -3,6 +3,7 @@ import { trayTooltip } from '@shared/format'
 
 export interface TrayActions {
   show(): void
+  mini(): void
   pauseAll(): void
   resumeAll(): void
   quit(): void
@@ -14,6 +15,7 @@ export function createTray(icon: string, actions: TrayActions, summary: () => { 
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Show VIDown Pro', click: actions.show },
+      { label: 'Mini window', click: actions.mini },
       { type: 'separator' },
       { label: 'Pause all', click: actions.pauseAll },
       { label: 'Resume all', click: actions.resumeAll },

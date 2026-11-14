@@ -1,5 +1,5 @@
 import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
-import { invokeChannel, JOBS_EVENT, STATUS_EVENT, type InvokeName } from '@shared/ipc'
+import { invokeChannel, JOBS_EVENT, STATUS_EVENT, type InvokeName, type WindowAction } from '@shared/ipc'
 import type { BulkAction, GroupAction, JobAction } from '@shared/types'
 import { isHttpUrl } from '@shared/url'
 import type { Engine } from './engine'
@@ -8,13 +8,14 @@ import { isValidOptions } from './validate'
 const JOB_ACTIONS: JobAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove', 'replace', 'open', 'showInFolder', 'moveTop', 'moveBottom']
 const GROUP_ACTIONS: GroupAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove']
 const BULK_ACTIONS: BulkAction[] = ['pauseAll', 'resumeAll', 'retryFailed']
+const WINDOW_ACTIONS: WindowAction[] = ['toggleMini', 'closeMini', 'showMain']
 
 function check(ok: boolean, what: string): void {
   if (!ok) throw new Error(`Invalid ${what}`)
 }
 
 // Everything from the renderer is untrusted: validate before it reaches the engine or the shell.
-export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | null): void {
+export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | null, windowAction: (a: WindowAction) => void): void {
   const handle = (name: InvokeName, fn: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(invokeChannel(name), (_e, ...args) => fn(...args))
   }
@@ -84,6 +85,15 @@ export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | nul
   // read only when the window gains focus and the user has 'Detect copied links' on
   handle('readClipboard', async () => (await clipboard.readText()).trim().slice(0, 2048))
 
-  engine.onJobs((p) => getWindow()?.webContents.send(JOBS_EVENT, p))
-  engine.onStatus((s) => getWindow()?.webContents.send(STATUS_EVENT, s))
+  handle('windowAction', (a) => {
+    check(WINDOW_ACTIONS.includes(a as WindowAction), 'window action')
+    windowAction(a as WindowAction)
+  })
+
+  // every window (main + mini) mirrors the same state
+  const broadcast = (channel: string, payload: unknown): void => {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload)
+  }
+  engine.onJobs((p) => broadcast(JOBS_EVENT, p))
+  engine.onStatus((s) => broadcast(STATUS_EVENT, s))
 }

@@ -1,4 +1,4 @@
-import { ArrowDown, Pause, Play } from 'lucide-react'
+import { ArrowDown, Pause, PictureInPicture2, Play } from 'lucide-react'
 import type { AppState } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { formatBytes } from '@/lib/format'
@@ -27,6 +27,9 @@ export function StatusBar({ state }: { state: AppState }): React.JSX.Element {
         {active.length} active · {queued} queued
       </span>
       <div className="ml-auto flex gap-1">
+        <Button variant="ghost" size="xs" onClick={() => window.api.windowAction('toggleMini')}>
+          <PictureInPicture2 aria-hidden /> Mini window
+        </Button>
         <Button variant="ghost" size="xs" disabled={!active.length && !queued} onClick={() => window.api.bulkAction('pauseAll')}>
           <Pause aria-hidden /> Pause all
         </Button>

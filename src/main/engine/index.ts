@@ -22,7 +22,7 @@ export interface EngineDeps {
   notify(title: string, body: string): void
   log(level: 'info' | 'warn' | 'error', msg: string, data?: unknown): void
 }
-export interface Engine extends Omit<Api, 'chooseFolder' | 'readClipboard'> {
+export interface Engine extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'windowAction'> {
   activeCount(): number
   filePath(id: string): string | undefined
   hasJob(id: string): boolean

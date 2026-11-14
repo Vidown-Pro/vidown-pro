@@ -25,9 +25,12 @@ export interface Api {
   chooseFolder(): Promise<string | null>
   updateYtDlp(): Promise<UpdateResult>
   readClipboard(): Promise<string>
+  windowAction(a: WindowAction): Promise<void>
   onJobs(cb: (p: JobsPatch) => void): () => void
   onStatus(cb: (s: StatusInfo) => void): () => void
 }
+
+export type WindowAction = 'toggleMini' | 'closeMini' | 'showMain'
 
 export type InvokeName = Exclude<keyof Api, 'onJobs' | 'onStatus'>
 export const invokeChannel = (name: InvokeName): string => 'api:' + name

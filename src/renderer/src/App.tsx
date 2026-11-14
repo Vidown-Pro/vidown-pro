@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -11,23 +11,9 @@ import { Sidebar, type Page } from '@/features/shell/Sidebar'
 import { StatusBar } from '@/features/shell/StatusBar'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 import { useAppState } from '@/lib/store'
+import { useResolvedTheme } from '@/lib/theme'
 
 const ACTIVE = new Set(['starting', 'downloading', 'processing', 'pausing'])
-
-function useResolvedTheme(theme: 'system' | 'light' | 'dark' | undefined): 'light' | 'dark' {
-  const [systemDark, setSystemDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
-  useEffect(() => {
-    const mq = matchMedia('(prefers-color-scheme: dark)')
-    const onChange = (): void => setSystemDark(mq.matches)
-    mq.addEventListener('change', onChange)
-    return () => mq.removeEventListener('change', onChange)
-  }, [])
-  const resolved = theme === 'dark' || (theme !== 'light' && systemDark) ? 'dark' : 'light'
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', resolved === 'dark')
-  }, [resolved])
-  return resolved
-}
 
 function App(): React.JSX.Element {
   const state = useAppState()
