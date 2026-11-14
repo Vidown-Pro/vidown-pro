@@ -45,6 +45,7 @@ describe('formats smoke', () => {
     expect(path.endsWith('.mp4')).toBe(true)
     expect(video(probe)).toBe('h264')
     expect(audio(probe)).toBe('aac')
+    expect(probe.streams.some((s) => s.disposition?.attached_pic === 1), 'cover art embedded (#6)').toBe(true)
   }, 180_000)
 
   it('WebM is VP9/AV1 + Opus', async () => {
@@ -58,6 +59,8 @@ describe('formats smoke', () => {
     const { path, probe } = await download({ container: 'mkv', subtitles: { enabled: true, langs: ['en'], includeAuto: false, embed: true } })
     expect(path.endsWith('.mkv')).toBe(true)
     expect(probe.streams.some((s) => s.codec_type === 'subtitle')).toBe(true)
+    // MKV stores the cover as an attachment (or an attached_pic video stream)
+    expect(probe.streams.some((s) => s.codec_type === 'attachment' || s.disposition?.attached_pic === 1), 'cover embedded (#6)').toBe(true)
   }, 180_000)
 
   it('MP3 192 kbps with tags and cover art', async () => {
