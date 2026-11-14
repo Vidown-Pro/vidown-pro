@@ -1,4 +1,4 @@
 node_modules
 out
 dist
-resources/bin/*.exe
+resources/bin/
