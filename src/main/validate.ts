@@ -43,6 +43,7 @@ const CHECKS: { [K in keyof Settings]-?: (v: unknown) => boolean } = {
   speedLimitKBps: (v) => isInt(v, 0, 1_000_000),
   watchClipboard: isBool,
   closeToTray: isBool,
+  language: (v) => oneOf(v, ['en', 'ar'] as const),
   presets: (v) => Array.isArray(v) && v.length <= 100 && v.every(isPreset),
   lastOptions: isValidOptions
 }

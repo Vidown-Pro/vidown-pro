@@ -6,6 +6,7 @@ import { createEngine, type Engine } from './engine'
 import { registerIpc } from './ipc'
 import { createLogger } from './log'
 import { bundledBinDir, userDataDir } from './paths'
+import { strings } from './strings'
 import { createTray } from './tray'
 import icon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/icon.ico?asset'
@@ -16,6 +17,8 @@ let engine: Engine | null = null
 let tray: Tray | null = null
 let quitting = false
 let trayHintShown = false
+
+const text = (): ReturnType<typeof strings> => strings(engine?.settings().language ?? 'en')
 
 function showMain(): void {
   if (!win || win.isDestroyed()) {
@@ -35,11 +38,11 @@ async function quitApp(): Promise<void> {
     showMain()
     const { response } = await dialog.showMessageBox(win!, {
       type: 'question',
-      buttons: ['Quit', 'Cancel'],
+      buttons: [text().quit, text().cancel],
       defaultId: 0,
       cancelId: 1,
-      message: `Quit and pause ${n} download${n === 1 ? '' : 's'}?`,
-      detail: 'They will be ready to resume next time you open the app.'
+      message: text().quitTitle(n),
+      detail: text().quitDetail
     })
     if (response !== 0) return
   }
@@ -135,7 +138,7 @@ function createWindow(): BrowserWindow {
     w.hide()
     if (!trayHintShown && Notification.isSupported()) {
       trayHintShown = true
-      const n = new Notification({ title: 'VIDown Pro is still running', body: 'Downloads continue in the background. Use the tray icon to open or quit the app.' })
+      const n = new Notification({ title: text().stillRunning, body: text().stillRunningBody })
       n.on('click', showMain)
       n.show()
     }
@@ -165,9 +168,10 @@ app.whenReady().then(async () => {
       bundledBinDir: bundledBinDir(),
       defaultDownloadDir: app.getPath('videos'),
       isOnline: () => net.isOnline(),
-      notify: (title, body) => {
+      notify: (kind, subject, error) => {
         if (win?.isFocused() || !Notification.isSupported()) return
-        const n = new Notification({ title, body })
+        const s = text()
+        const n = new Notification({ title: s[kind], body: kind === 'failed' && error ? `${subject} — ${s.error(error)}` : subject })
         n.on('click', showMain)
         n.show()
       },
@@ -175,7 +179,7 @@ app.whenReady().then(async () => {
     })
   } catch (e) {
     log('error', 'engine failed to start', String(e))
-    dialog.showErrorBox('VIDown Pro', `The app could not start:\n${e instanceof Error ? e.message : e}`)
+    dialog.showErrorBox('VIDown Pro', `${text().startFailed}\n${e instanceof Error ? e.message : e}`)
     app.exit(1)
     return
   }
@@ -191,7 +195,8 @@ app.whenReady().then(async () => {
       resumeAll: () => void e.bulkAction('resumeAll'),
       quit: () => void quitApp()
     },
-    () => e.summary()
+    () => e.summary(),
+    text
   )
   win = createWindow()
 })

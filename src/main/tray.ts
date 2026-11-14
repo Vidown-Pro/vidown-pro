@@ -1,5 +1,5 @@
 import { Menu, Tray } from 'electron'
-import { trayTooltip } from '@shared/format'
+import type { Strings } from './strings'
 
 export interface TrayActions {
   show(): void
@@ -9,25 +9,29 @@ export interface TrayActions {
   quit(): void
 }
 
-/** Tray icon that keeps the app reachable while the window is hidden. */
-export function createTray(icon: string, actions: TrayActions, summary: () => { active: number; queued: number; speed: number }): Tray {
+/** Tray icon that keeps the app reachable while the window is hidden. Labels follow the current language. */
+export function createTray(icon: string, actions: TrayActions, summary: () => { active: number; queued: number; speed: number }, text: () => Strings): Tray {
   const tray = new Tray(icon)
-  tray.setContextMenu(
-    Menu.buildFromTemplate([
-      { label: 'Show VIDown Pro', click: actions.show },
-      { label: 'Mini window', click: actions.mini },
+  // built on every open, so a language change shows up without restarting
+  const menu = (): Menu => {
+    const s = text()
+    return Menu.buildFromTemplate([
+      { label: s.trayShow, click: actions.show },
+      { label: s.trayMini, click: actions.mini },
       { type: 'separator' },
-      { label: 'Pause all', click: actions.pauseAll },
-      { label: 'Resume all', click: actions.resumeAll },
+      { label: s.trayPauseAll, click: actions.pauseAll },
+      { label: s.trayResumeAll, click: actions.resumeAll },
       { type: 'separator' },
-      { label: 'Quit', click: actions.quit }
+      { label: s.trayQuit, click: actions.quit }
     ])
-  )
+  }
+  tray.on('right-click', () => tray.popUpContextMenu(menu()))
   tray.on('click', actions.show)
+  const refresh = (): void => tray.setToolTip(text().tooltip(summary()))
   const timer = setInterval(() => {
     if (tray.isDestroyed()) clearInterval(timer) // destroyed on quit
-    else tray.setToolTip(trayTooltip(summary()))
+    else refresh()
   }, 2000)
-  tray.setToolTip(trayTooltip(summary()))
+  refresh()
   return tray
 }

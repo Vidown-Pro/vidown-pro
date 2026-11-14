@@ -1,17 +1,19 @@
 import { useState } from 'react'
 import { ClipboardPaste, Link2, Plus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { isHttpUrl } from '@shared/url'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 export function UrlBar({ onSubmit }: { onSubmit: (url: string) => void }): React.JSX.Element {
+  const { t } = useTranslation()
   const [value, setValue] = useState('')
   const [error, setError] = useState('')
 
   const submit = (raw: string): void => {
     const url = raw.trim()
     if (!isHttpUrl(url)) {
-      setError("That doesn't look like a link. Copy the address from YouTube and paste it here.")
+      setError(t('url.notLink'))
       return
     }
     setError('')
@@ -21,11 +23,11 @@ export function UrlBar({ onSubmit }: { onSubmit: (url: string) => void }): React
 
   const paste = async (): Promise<void> => {
     try {
-      const text = (await navigator.clipboard.readText()).trim()
+      const text = await window.api.readClipboard()
       setValue(text)
       if (isHttpUrl(text)) submit(text)
     } catch {
-      setError('Could not read the clipboard. Paste with Ctrl+V instead.')
+      setError(t('url.clipboardFailed'))
     }
   }
 
@@ -39,25 +41,26 @@ export function UrlBar({ onSubmit }: { onSubmit: (url: string) => void }): React
     >
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Link2 aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Link2 aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            aria-label="Video or playlist link"
+            aria-label={t('url.label')}
             aria-invalid={!!error}
-            placeholder="Paste a YouTube video or playlist link…"
+            placeholder={t('url.placeholder')}
             value={value}
             onChange={(e) => {
               setValue(e.target.value)
               setError('')
             }}
-            className="h-10 pl-9"
+            className="h-10 ps-9"
+            dir="auto"
             spellCheck={false}
           />
         </div>
         <Button type="button" variant="outline" className="h-10" onClick={paste}>
-          <ClipboardPaste aria-hidden /> Paste
+          <ClipboardPaste aria-hidden /> {t('url.paste')}
         </Button>
         <Button type="submit" className="h-10">
-          <Plus aria-hidden /> Add
+          <Plus aria-hidden /> {t('url.add')}
         </Button>
       </div>
       {error && (

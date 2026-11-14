@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { FolderOpen, Loader2, RefreshCw } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { AppState, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { presetName } from '@/i18n'
 import { saveSettings } from '@/lib/store'
 import { cn, errorMessage } from '@/lib/utils'
 
@@ -56,6 +58,7 @@ function Segmented<T extends string | number>({ value, items, onChange, label }:
 }
 
 export function SettingsPage({ state }: { state: AppState }): React.JSX.Element {
+  const { t } = useTranslation()
   const s = state.settings
   const tools = state.status.tools
   const [updating, setUpdating] = useState(false)
@@ -68,7 +71,7 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
     setUpdating(true)
     try {
       const r = await window.api.updateYtDlp()
-      if (r.ok) toast.success(r.version === tools.ytdlp ? `yt-dlp is up to date (${r.version})` : `yt-dlp updated to ${r.version}`)
+      if (r.ok) toast.success(r.version === tools.ytdlp ? t('settings.upToDate', { version: r.version }) : t('settings.updated', { version: r.version }))
       else toast.error(r.message)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -80,15 +83,15 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto max-w-2xl space-y-6 px-6 py-6">
-        <h1 className="text-lg font-semibold tracking-tight">Settings</h1>
+        <h1 className="text-lg font-semibold tracking-tight">{t('settings.title')}</h1>
 
-        <Section title="Downloads">
-          <Row title="Download folder" hint={s.downloadDir}>
+        <Section title={t('settings.downloads')}>
+          <Row title={t('settings.folder')} hint={s.downloadDir}>
             <Button variant="outline" size="sm" onClick={chooseFolder}>
-              <FolderOpen aria-hidden /> Change…
+              <FolderOpen aria-hidden /> {t('settings.change')}
             </Button>
           </Row>
-          <Row title="Default preset" hint="Used until you pick something else; your last choice is remembered.">
+          <Row title={t('settings.defaultPreset')} hint={t('settings.defaultPresetHint')}>
             <Select
               value={s.defaultPresetId}
               onValueChange={(id) => {
@@ -96,50 +99,55 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
                 if (preset) save({ defaultPresetId: id, lastOptions: preset.options })
               }}
             >
-              <SelectTrigger className="h-8 w-48" aria-label="Default preset">
+              <SelectTrigger className="h-8 w-48" aria-label={t('settings.defaultPreset')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {s.presets.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.name}
+                    {presetName(p)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Row>
-          <Row title="Simultaneous downloads" hint="More than 2–3 at once can make YouTube ask whether you're a bot.">
-            <Segmented label="Simultaneous downloads" value={s.maxConcurrent} onChange={(maxConcurrent) => save({ maxConcurrent })} items={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} />
+          <Row title={t('settings.simultaneous')} hint={t('settings.simultaneousHint')}>
+            <Segmented
+              label={t('settings.simultaneous')}
+              value={s.maxConcurrent}
+              onChange={(maxConcurrent) => save({ maxConcurrent })}
+              items={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))}
+            />
           </Row>
-          <Row title="Speed limit" hint="Total for all downloads, shared between them. Applies to downloads that start or resume after a change.">
+          <Row title={t('settings.speed')} hint={t('settings.speedHint')}>
             <Select value={String(s.speedLimitKBps)} onValueChange={(v) => save({ speedLimitKBps: Number(v) })}>
-              <SelectTrigger className="h-8 w-32" aria-label="Speed limit">
+              <SelectTrigger className="h-8 w-32" aria-label={t('settings.speed')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {[0, 256, 512, 1024, 2048, 5120, 10240].map((k) => (
                   <SelectItem key={k} value={String(k)}>
-                    {k === 0 ? 'Unlimited' : k < 1024 ? `${k} KB/s` : `${k / 1024} MB/s`}
+                    {k === 0 ? t('settings.unlimited') : k < 1024 ? `${k} KB/s` : `${k / 1024} MB/s`}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Row>
-          <Row title="Playlist folders" hint="Save each playlist in its own folder.">
-            <Switch checked={s.playlistSubfolder} onCheckedChange={(playlistSubfolder) => save({ playlistSubfolder })} aria-label="Playlist folders" />
+          <Row title={t('settings.playlistFolders')} hint={t('settings.playlistFoldersHint')}>
+            <Switch checked={s.playlistSubfolder} onCheckedChange={(playlistSubfolder) => save({ playlistSubfolder })} aria-label={t('settings.playlistFolders')} />
           </Row>
-          <Row title="Number playlist files" hint="Name playlist videos “01 - Title”, so folders keep the playlist's order.">
-            <Switch checked={s.numberPlaylistFiles} onCheckedChange={(numberPlaylistFiles) => save({ numberPlaylistFiles })} aria-label="Number playlist files" />
+          <Row title={t('settings.numberFiles')} hint={t('settings.numberFilesHint')}>
+            <Switch checked={s.numberPlaylistFiles} onCheckedChange={(numberPlaylistFiles) => save({ numberPlaylistFiles })} aria-label={t('settings.numberFiles')} />
           </Row>
-          <Row title="Automatic retries" hint="How many times to retry after a network problem.">
+          <Row title={t('settings.retries')} hint={t('settings.retriesHint')}>
             <Select value={String(s.autoRetries)} onValueChange={(v) => save({ autoRetries: Number(v) })}>
-              <SelectTrigger className="h-8 w-24" aria-label="Automatic retries">
+              <SelectTrigger className="h-8 w-24" aria-label={t('settings.retries')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {[0, 1, 2, 3, 5, 10].map((n) => (
                   <SelectItem key={n} value={String(n)}>
-                    {n === 0 ? 'Off' : n}
+                    {n === 0 ? t('settings.off') : n}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -147,42 +155,57 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
           </Row>
         </Section>
 
-        <Section title="Appearance & alerts">
-          <Row title="Theme">
+        <Section title={t('settings.appearance')}>
+          <Row title={t('settings.language')}>
             <Segmented
-              label="Theme"
-              value={s.theme}
-              onChange={(theme) => save({ theme })}
+              label={t('settings.language')}
+              value={s.language}
+              onChange={(language) => save({ language })}
               items={[
-                { value: 'system', label: 'System' },
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' }
+                { value: 'en', label: 'English' },
+                { value: 'ar', label: 'العربية' }
               ]}
             />
           </Row>
-          <Row title="Keep running in the tray" hint="Closing the window keeps downloads going; open or quit the app from the tray icon.">
-            <Switch checked={s.closeToTray} onCheckedChange={(closeToTray) => save({ closeToTray })} aria-label="Keep running in the tray" />
+          <Row title={t('settings.theme')}>
+            <Segmented
+              label={t('settings.theme')}
+              value={s.theme}
+              onChange={(theme) => save({ theme })}
+              items={[
+                { value: 'system', label: t('settings.system') },
+                { value: 'light', label: t('settings.light') },
+                { value: 'dark', label: t('settings.dark') }
+              ]}
+            />
           </Row>
-          <Row title="Detect copied links" hint="When you switch to the app with a YouTube link copied, offer to add it.">
-            <Switch checked={s.watchClipboard} onCheckedChange={(watchClipboard) => save({ watchClipboard })} aria-label="Detect copied links" />
+          <Row title={t('settings.tray')} hint={t('settings.trayHint')}>
+            <Switch checked={s.closeToTray} onCheckedChange={(closeToTray) => save({ closeToTray })} aria-label={t('settings.tray')} />
           </Row>
-          <Row title="Notifications" hint="When a download or playlist finishes or fails, while the app is in the background.">
-            <Switch checked={s.notifications} onCheckedChange={(notifications) => save({ notifications })} aria-label="Notifications" />
+          <Row title={t('settings.clipboard')} hint={t('settings.clipboardHint')}>
+            <Switch checked={s.watchClipboard} onCheckedChange={(watchClipboard) => save({ watchClipboard })} aria-label={t('settings.clipboard')} />
+          </Row>
+          <Row title={t('settings.notifications')} hint={t('settings.notificationsHint')}>
+            <Switch checked={s.notifications} onCheckedChange={(notifications) => save({ notifications })} aria-label={t('settings.notifications')} />
           </Row>
         </Section>
 
-        <Section title="Tools">
-          <Row title="yt-dlp" hint={tools.ytdlp ? `Version ${tools.ytdlp}. Update it when YouTube downloads start failing.` : 'Checking version…'}>
+        <Section title={t('settings.tools')}>
+          <Row title="yt-dlp" hint={tools.ytdlp ? t('settings.ytdlpHint', { version: tools.ytdlp }) : t('settings.checkingVersion')}>
             <Button variant="outline" size="sm" disabled={updating} onClick={updateYtDlp}>
               {updating ? <Loader2 aria-hidden className="animate-spin" /> : <RefreshCw aria-hidden />}
-              {updating ? 'Updating…' : 'Update yt-dlp'}
+              {updating ? t('settings.updating') : t('settings.updateYtDlp')}
             </Button>
           </Row>
-          <Row title="FFmpeg" hint="Merges video and audio, converts audio.">
-            <span className="text-[12px] text-muted-foreground tabular-nums">{tools.ffmpeg ?? '—'}</span>
+          <Row title="FFmpeg" hint={t('settings.ffmpegHint')}>
+            <span className="text-[12px] text-muted-foreground tabular-nums" dir="ltr">
+              {tools.ffmpeg ?? '—'}
+            </span>
           </Row>
-          <Row title="Deno" hint="Solves YouTube's JavaScript challenges.">
-            <span className="text-[12px] text-muted-foreground tabular-nums">{tools.deno ?? '—'}</span>
+          <Row title="Deno" hint={t('settings.denoHint')}>
+            <span className="text-[12px] text-muted-foreground tabular-nums" dir="ltr">
+              {tools.deno ?? '—'}
+            </span>
           </Row>
         </Section>
       </div>

@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { BookmarkPlus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import type { AudioFormat, Container, DownloadOptions, HeightOption, Preset, SponsorBlockMode, SubtitleOptions } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { presetName } from '@/i18n'
 import { estimateMp3Size, formatBytes } from '@/lib/format'
 import { matchPreset } from '@/lib/presets'
 import { cn } from '@/lib/utils'
@@ -34,7 +36,7 @@ function Choice({ selected, onSelect, label, hint, detail }: { selected: boolean
       aria-checked={selected}
       onClick={onSelect}
       className={cn(
-        'flex h-9 w-full items-center gap-3 rounded-md border px-3 text-left text-[13px] transition-colors duration-150',
+        'flex h-9 w-full items-center gap-3 rounded-md border px-3 text-start text-[13px] transition-colors duration-150',
         focusRing,
         selected ? 'border-primary bg-primary/5' : 'border-transparent hover:bg-muted'
       )}
@@ -44,7 +46,11 @@ function Choice({ selected, onSelect, label, hint, detail }: { selected: boolean
       </span>
       <span className="font-medium">{label}</span>
       {hint && <span className="text-[12px] text-muted-foreground">{hint}</span>}
-      {detail && <span className="ml-auto text-[12px] text-muted-foreground tabular-nums">{detail}</span>}
+      {detail && (
+        <span className="ms-auto text-[12px] text-muted-foreground tabular-nums" dir="ltr">
+          {detail}
+        </span>
+      )}
     </button>
   )
 }
@@ -73,19 +79,20 @@ function Segmented<T extends string>({ value, items, onChange, label }: { value:
 }
 
 function Subtitles({ value, onChange, available }: { value: SubtitleOptions; onChange: (s: SubtitleOptions) => void; available?: string[] }): React.JSX.Element {
+  const { t } = useTranslation()
   const set = (patch: Partial<SubtitleOptions>): void => onChange({ ...value, ...patch })
   const toggleLang = (l: string): void => set({ langs: value.langs.includes(l) ? value.langs.filter((x) => x !== l) : [...value.langs, l] })
   return (
     <section className="space-y-2.5">
       <label className="flex items-center justify-between gap-3">
-        <span className="text-[13px] font-medium">Subtitles</span>
-        <Switch checked={value.enabled} onCheckedChange={(enabled) => set({ enabled })} aria-label="Download subtitles" />
+        <span className="text-[13px] font-medium">{t('options.subtitles')}</span>
+        <Switch checked={value.enabled} onCheckedChange={(enabled) => set({ enabled })} aria-label={t('options.downloadSubs')} />
       </label>
       {value.enabled && (
         <div className="space-y-3 rounded-lg border p-3">
           {available ? (
             available.length ? (
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Subtitle languages">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('options.subLangs')}>
                 {available.map((l) => (
                   <button
                     key={l}
@@ -103,13 +110,14 @@ function Subtitles({ value, onChange, available }: { value: SubtitleOptions; onC
                 ))}
               </div>
             ) : (
-              <p className="text-[12px] text-muted-foreground">This video lists no subtitles. Auto-generated ones may still be available.</p>
+              <p className="text-[12px] text-muted-foreground">{t('options.noSubs')}</p>
             )
           ) : (
             <label className="block space-y-1">
-              <span className="text-[12px] text-muted-foreground">Languages (comma-separated codes)</span>
+              <span className="text-[12px] text-muted-foreground">{t('options.subLangCodes')}</span>
               <Input
                 className="h-8"
+                dir="ltr"
                 defaultValue={value.langs.join(', ')}
                 onBlur={(e) => set({ langs: e.target.value.split(',').map((s) => s.trim()).filter((s) => /^[\w.*-]{1,32}$/.test(s)) })}
                 spellCheck={false}
@@ -117,16 +125,16 @@ function Subtitles({ value, onChange, available }: { value: SubtitleOptions; onC
             </label>
           )}
           <label className="flex items-center justify-between gap-3 text-[13px]">
-            Include auto-generated
+            {t('options.includeAuto')}
             <Switch checked={value.includeAuto} onCheckedChange={(includeAuto) => set({ includeAuto })} />
           </label>
           <Segmented
-            label="Subtitle output"
+            label={t('options.subOutput')}
             value={value.embed ? 'embed' : 'file'}
             onChange={(v) => set({ embed: v === 'embed' })}
             items={[
-              { value: 'embed', label: 'Embed in video' },
-              { value: 'file', label: 'Save .srt file' }
+              { value: 'embed', label: t('options.embed') },
+              { value: 'file', label: t('options.saveSrt') }
             ]}
           />
         </div>
@@ -137,6 +145,7 @@ function Subtitles({ value, onChange, available }: { value: SubtitleOptions; onC
 
 export function OptionsPanel(props: Props): React.JSX.Element {
   const { options, onChange, heights, presets, onSavePreset, audioSizes = {}, durationSec, subtitleLangs, showSizes = true } = props
+  const { t } = useTranslation()
   const [naming, setNaming] = useState<string | null>(null)
   const size = (n?: number): string | undefined => (!showSizes ? undefined : n === undefined ? '—' : `~${formatBytes(n)}`)
   const set = (patch: Partial<DownloadOptions>): void => onChange({ ...options, ...patch })
@@ -163,21 +172,21 @@ export function OptionsPanel(props: Props): React.JSX.Element {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <Select value={current?.id ?? 'custom'} onValueChange={(id) => id !== 'custom' && onChange(presets.find((p) => p.id === id)!.options)}>
-          <SelectTrigger className="h-9 flex-1" aria-label="Preset">
+          <SelectTrigger className="h-9 flex-1" aria-label={t('options.preset')}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {presets.map((p) => (
               <SelectItem key={p.id} value={p.id}>
-                {p.name}
+                {presetName(p)}
               </SelectItem>
             ))}
-            {!current && <SelectItem value="custom">Custom</SelectItem>}
+            {!current && <SelectItem value="custom">{t('options.custom')}</SelectItem>}
           </SelectContent>
         </Select>
         {naming === null ? (
           <Button variant="outline" size="sm" className="h-9" disabled={!!current} onClick={() => setNaming('')}>
-            <BookmarkPlus aria-hidden /> Save preset
+            <BookmarkPlus aria-hidden /> {t('options.savePreset')}
           </Button>
         ) : (
           <form
@@ -188,9 +197,16 @@ export function OptionsPanel(props: Props): React.JSX.Element {
               setNaming(null)
             }}
           >
-            <Input autoFocus className="h-9 w-32" placeholder="Preset name" value={naming} onChange={(e) => setNaming(e.target.value)} onBlur={() => !naming && setNaming(null)} />
+            <Input
+              autoFocus
+              className="h-9 w-32"
+              placeholder={t('options.presetName')}
+              value={naming}
+              onChange={(e) => setNaming(e.target.value)}
+              onBlur={() => !naming && setNaming(null)}
+            />
             <Button type="submit" size="sm" className="h-9">
-              Save
+              {t('options.save')}
             </Button>
           </form>
         )}
@@ -198,32 +214,32 @@ export function OptionsPanel(props: Props): React.JSX.Element {
 
       <Tabs value={options.mode} onValueChange={(v) => set({ mode: v as DownloadOptions['mode'] })}>
         <TabsList className="w-full">
-          <TabsTrigger value="video">Video</TabsTrigger>
-          <TabsTrigger value="audio">Audio only</TabsTrigger>
+          <TabsTrigger value="video">{t('options.video')}</TabsTrigger>
+          <TabsTrigger value="audio">{t('options.audio')}</TabsTrigger>
         </TabsList>
       </Tabs>
 
       {options.mode === 'video' ? (
         <>
           <section className="space-y-1.5">
-            <h3 className="text-[12px] font-medium text-muted-foreground">{showSizes ? 'Quality' : 'Quality (for every video — or the best below it)'}</h3>
-            <div role="radiogroup" aria-label="Quality" className="space-y-1">
-              <Choice selected={shownHeight === null} onSelect={() => set({ maxHeight: null })} label="Best available" detail={size(heights[0]?.size)} />
+            <h3 className="text-[12px] font-medium text-muted-foreground">{showSizes ? t('options.quality') : t('options.qualityPlaylist')}</h3>
+            <div role="radiogroup" aria-label={t('options.quality')} className="space-y-1">
+              <Choice selected={shownHeight === null} onSelect={() => set({ maxHeight: null })} label={t('options.best')} detail={size(heights[0]?.size)} />
               {heights.map((h) => (
                 <Choice key={h.height} selected={shownHeight === h.height} onSelect={() => set({ maxHeight: h.height })} label={`${h.height}p`} detail={size(h.size)} />
               ))}
             </div>
           </section>
           <section className="space-y-1.5">
-            <h3 className="text-[12px] font-medium text-muted-foreground">Format</h3>
+            <h3 className="text-[12px] font-medium text-muted-foreground">{t('options.format')}</h3>
             <Segmented<Container>
-              label="Format"
+              label={t('options.format')}
               value={options.container}
               onChange={(container) => set({ container })}
               items={(['mkv', 'mp4', 'webm'] as Container[]).map((c) => ({ value: c, label: c.toUpperCase() }))}
             />
             {options.container === 'mp4' && (options.maxHeight === null || options.maxHeight > 1080) && (
-              <p className="text-[12px] text-muted-foreground">Above 1080p YouTube only offers VP9/AV1 — some older devices can&apos;t play it.</p>
+              <p className="text-[12px] text-muted-foreground">{t('options.mp4Note')}</p>
             )}
           </section>
           <Subtitles value={options.subtitles} onChange={(subtitles) => set({ subtitles })} available={subtitleLangs} />
@@ -231,14 +247,14 @@ export function OptionsPanel(props: Props): React.JSX.Element {
       ) : (
         <>
           <section className="space-y-1.5">
-            <h3 className="text-[12px] font-medium text-muted-foreground">Original quality — no conversion</h3>
-            <div role="radiogroup" aria-label="Original audio" className="space-y-1">
+            <h3 className="text-[12px] font-medium text-muted-foreground">{t('options.original')}</h3>
+            <div role="radiogroup" aria-label={t('options.originalAudio')} className="space-y-1">
               {audio.slice(0, 2).map(audioChoice)}
             </div>
           </section>
           <section className="space-y-1.5">
-            <h3 className="text-[12px] font-medium text-muted-foreground">Converted — for older players</h3>
-            <div role="radiogroup" aria-label="Converted audio" className="space-y-1">
+            <h3 className="text-[12px] font-medium text-muted-foreground">{t('options.converted')}</h3>
+            <div role="radiogroup" aria-label={t('options.convertedAudio')} className="space-y-1">
               {audio.slice(2).map(audioChoice)}
             </div>
           </section>
@@ -246,25 +262,19 @@ export function OptionsPanel(props: Props): React.JSX.Element {
       )}
 
       <section className="space-y-1.5">
-        <h3 className="text-[12px] font-medium text-muted-foreground">Sponsor segments (SponsorBlock)</h3>
+        <h3 className="text-[12px] font-medium text-muted-foreground">{t('options.sponsor')}</h3>
         <Segmented<SponsorBlockMode>
-          label="Sponsor segments"
+          label={t('options.sponsor')}
           value={options.sponsorBlock ?? 'off'}
           onChange={(sponsorBlock) => set({ sponsorBlock })}
           items={[
-            { value: 'off', label: 'Off' },
-            { value: 'mark', label: 'Mark as chapters' },
-            { value: 'remove', label: 'Cut sponsors' }
+            { value: 'off', label: t('options.sponsorOff') },
+            { value: 'mark', label: t('options.sponsorMark') },
+            { value: 'remove', label: t('options.sponsorRemove') }
           ]}
         />
-        {options.sponsorBlock === 'mark' && (
-          <p className="text-[12px] text-muted-foreground">Sponsor reads, intros and similar parts become chapters you can skip. Nothing is removed.</p>
-        )}
-        {options.sponsorBlock === 'remove' && (
-          <p className="text-[12px] text-muted-foreground">
-            Cuts paid sponsor reads out of the file. Other parts are kept. Cuts come from viewers&apos; marks and can be off by a second.
-          </p>
-        )}
+        {options.sponsorBlock === 'mark' && <p className="text-[12px] text-muted-foreground">{t('options.sponsorMarkHint')}</p>}
+        {options.sponsorBlock === 'remove' && <p className="text-[12px] text-muted-foreground">{t('options.sponsorRemoveHint')}</p>}
       </section>
     </div>
   )

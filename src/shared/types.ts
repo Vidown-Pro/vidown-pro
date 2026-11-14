@@ -99,6 +99,7 @@ export interface Settings {
   speedLimitKBps: number // total for all downloads; 0 = unlimited
   watchClipboard: boolean // offer copied YouTube links when the window gains focus
   closeToTray: boolean // closing the window keeps the app (and downloads) running in the tray
+  language: 'en' | 'ar'
   presets: Preset[]
   lastOptions?: DownloadOptions
 }

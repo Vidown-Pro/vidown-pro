@@ -40,6 +40,7 @@ export function defaultSettings(downloadDir: string): Settings {
     speedLimitKBps: 0,
     watchClipboard: true,
     closeToTray: true,
+    language: 'en',
     presets: BUILT_IN_PRESETS
   }
 }

@@ -11,8 +11,3 @@ export function formatBytes(n: number): string {
   return `${v.toFixed(1)} ${UNITS[i]}`
 }
 
-/** Tray icon tooltip: live counts and total speed while the window is hidden. */
-export function trayTooltip(s: { active: number; queued: number; speed: number }): string {
-  const parts = [s.active && `${s.active} downloading · ${formatBytes(s.speed)}/s`, s.queued && `${s.queued} queued`].filter(Boolean)
-  return parts.length ? `VIDown Pro — ${parts.join(' · ')}` : 'VIDown Pro'
-}

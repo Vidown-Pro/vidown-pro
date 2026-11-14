@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
+import { Direction } from 'radix-ui'
+import { useTranslation } from 'react-i18next'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { DownloadsPage } from '@/features/downloads/DownloadsPage'
@@ -10,55 +12,60 @@ import { needsPlaylistChoice } from '@shared/url'
 import { Sidebar, type Page } from '@/features/shell/Sidebar'
 import { StatusBar } from '@/features/shell/StatusBar'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { useAppLanguage } from '@/i18n'
 import { useAppState } from '@/lib/store'
 import { useResolvedTheme } from '@/lib/theme'
 
 const ACTIVE = new Set(['starting', 'downloading', 'processing', 'pausing'])
 
 function App(): React.JSX.Element {
+  const { t } = useTranslation()
   const state = useAppState()
   const [page, setPage] = useState<Page>('downloads')
   const [preview, setPreview] = useState<PreviewRequest | null>(null)
   const [askChoice, setAskChoice] = useState<string | null>(null)
   const add = (url: string): void => (needsPlaylistChoice(url) ? setAskChoice(url) : setPreview({ url }))
   const theme = useResolvedTheme(state?.settings.theme)
+  const dir = useAppLanguage(state?.settings.language)
   useClipboardOffer(state?.settings.watchClipboard ?? false, state?.jobs.map((j) => j.url) ?? [], add)
   const dragging = useLinkDrop(add)
 
   if (!state)
     return (
       <div className="flex h-full items-center justify-center text-muted-foreground">
-        <Loader2 aria-label="Loading" className="size-5 animate-spin" />
+        <Loader2 aria-label={t('app.loading')} className="size-5 animate-spin" />
       </div>
     )
 
   return (
-    <TooltipProvider delayDuration={400}>
-      <div className="flex h-full">
-        <Sidebar page={page} onChange={setPage} activeCount={state.jobs.filter((j) => ACTIVE.has(j.status)).length} />
-        <div className="flex min-w-0 flex-1 flex-col">
-          <main className="min-h-0 flex-1">
-            {page === 'downloads' ? (
-              <DownloadsPage state={state} onAdd={add} />
-            ) : (
-              <SettingsPage state={state} />
-            )}
-          </main>
-          <StatusBar state={state} />
+    // Radix menus, selects and tooltips position themselves for right-to-left too
+    <Direction.Provider dir={dir}>
+      <TooltipProvider delayDuration={400}>
+        <div className="flex h-full">
+          <Sidebar page={page} onChange={setPage} activeCount={state.jobs.filter((j) => ACTIVE.has(j.status)).length} />
+          <div className="flex min-w-0 flex-1 flex-col">
+            <main className="min-h-0 flex-1">{page === 'downloads' ? <DownloadsPage state={state} onAdd={add} /> : <SettingsPage state={state} />}</main>
+            <StatusBar state={state} />
+          </div>
         </div>
-      </div>
-      <PlaylistChoiceDialog
-        url={askChoice}
-        onCancel={() => setAskChoice(null)}
-        onChoose={(choice) => {
-          setPreview({ url: askChoice!, choice })
-          setAskChoice(null)
-        }}
-      />
-      <PreviewSheet request={preview} settings={state.settings} onClose={() => setPreview(null)} />
-      {dragging && <DropOverlay />}
-      <Toaster theme={theme} position="bottom-right" offset={{ bottom: 52, right: 16 }} />
-    </TooltipProvider>
+        <PlaylistChoiceDialog
+          url={askChoice}
+          onCancel={() => setAskChoice(null)}
+          onChoose={(choice) => {
+            setPreview({ url: askChoice!, choice })
+            setAskChoice(null)
+          }}
+        />
+        <PreviewSheet request={preview} settings={state.settings} onClose={() => setPreview(null)} />
+        {dragging && <DropOverlay />}
+        <Toaster
+          theme={theme}
+          dir={dir}
+          position={dir === 'rtl' ? 'bottom-left' : 'bottom-right'}
+          offset={dir === 'rtl' ? { bottom: 52, left: 16 } : { bottom: 52, right: 16 }}
+        />
+      </TooltipProvider>
+    </Direction.Provider>
   )
 }
 

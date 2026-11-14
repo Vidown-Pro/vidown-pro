@@ -1,31 +1,33 @@
 import type { Job } from '@shared/types'
+import i18n, { stageText } from '@/i18n'
 import { cn } from '@/lib/utils'
 
 type Look = 'primary' | 'warning' | 'success' | 'destructive' | 'muted'
 
 export function statusLook(job: Job): { label: string; look: Look } {
+  const t = i18n.t
   switch (job.status) {
     case 'queued':
-      return job.retryAt ? { label: 'Waiting to retry', look: 'warning' } : { label: 'Queued', look: 'muted' }
+      return job.retryAt ? { label: t('pill.waitingRetry'), look: 'warning' } : { label: t('pill.queued'), look: 'muted' }
     case 'starting':
-      return { label: 'Starting…', look: 'primary' }
+      return { label: t('pill.starting'), look: 'primary' }
     case 'downloading':
-      return { label: 'Downloading', look: 'primary' }
+      return { label: t('pill.downloading'), look: 'primary' }
     case 'processing':
-      return { label: job.progress?.stage ?? 'Processing', look: 'primary' }
+      return { label: job.progress?.stage ? stageText(job.progress.stage) : t('pill.processing'), look: 'primary' }
     case 'pausing':
-      return { label: 'Pausing…', look: 'muted' }
+      return { label: t('pill.pausing'), look: 'muted' }
     case 'paused':
-      return { label: 'Paused', look: 'warning' }
+      return { label: t('pill.paused'), look: 'warning' }
     case 'interrupted':
-      return { label: 'Interrupted', look: 'warning' }
+      return { label: t('pill.interrupted'), look: 'warning' }
     case 'completed':
-      if (job.fileMissing) return { label: 'File missing', look: 'destructive' }
-      return { label: job.alreadyExisted ? 'Already existed' : 'Completed', look: 'success' }
+      if (job.fileMissing) return { label: t('pill.fileMissing'), look: 'destructive' }
+      return { label: job.alreadyExisted ? t('pill.alreadyExisted') : t('pill.completed'), look: 'success' }
     case 'failed':
-      return { label: 'Failed', look: 'destructive' }
+      return { label: t('pill.failed'), look: 'destructive' }
     case 'cancelled':
-      return { label: 'Cancelled', look: 'muted' }
+      return { label: t('pill.cancelled'), look: 'muted' }
   }
 }
 

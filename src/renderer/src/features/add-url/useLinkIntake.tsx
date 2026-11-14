@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link2 } from 'lucide-react'
 import { toast } from 'sonner'
+import i18n from '@/i18n'
 import { linkFromDrop, shouldOfferClipboard } from '@/lib/links'
 
 /** When the window gains focus, offer a freshly copied YouTube link (once per link). */
@@ -15,10 +16,10 @@ export function useClipboardOffer(enabled: boolean, jobUrls: string[], onAdd: (u
       const text = await window.api.readClipboard().catch(() => '')
       if (!shouldOfferClipboard(text, last.current, latest.current.jobUrls)) return
       last.current = text
-      toast('Add the copied link?', {
+      toast(i18n.t('intake.offer'), {
         description: text,
         duration: 12_000,
-        action: { label: 'Add', onClick: () => latest.current.onAdd(text) }
+        action: { label: i18n.t('intake.add'), onClick: () => latest.current.onAdd(text) }
       })
     }
     void check()
@@ -51,7 +52,7 @@ export function useLinkDrop(onAdd: (url: string) => void): boolean {
       setDragging(false)
       const link = e.dataTransfer && linkFromDrop(e.dataTransfer)
       if (link) latest.current(link)
-      else toast.error('Drop a video or playlist link (not a file).')
+      else toast.error(i18n.t('intake.dropNotLink'))
     }
     document.addEventListener('dragenter', enter)
     document.addEventListener('dragover', over)
@@ -72,7 +73,7 @@ export function DropOverlay(): React.JSX.Element {
     <div className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[1px]">
       <div className="flex items-center gap-2 rounded-lg bg-background px-4 py-2.5 text-[13px] font-medium shadow-sm">
         <Link2 aria-hidden className="size-4 text-primary" />
-        Drop the link to add it
+        {i18n.t('intake.dropHere')}
       </div>
     </div>
   )

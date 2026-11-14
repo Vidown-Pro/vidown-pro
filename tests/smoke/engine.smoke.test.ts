@@ -21,7 +21,7 @@ describe('engine smoke', () => {
       bundledBinDir: resolve('resources/bin'),
       defaultDownloadDir: join(dir, 'Videos'),
       isOnline: () => true,
-      notify: (title) => notes.push(title),
+      notify: (kind) => notes.push(kind),
       log: () => {}
     })
     try {
@@ -42,7 +42,7 @@ describe('engine smoke', () => {
       const job = (await engine.getState()).jobs[0]
       expect(job.filePath?.endsWith('.mp3')).toBe(true)
       expect((await stat(job.filePath!)).size).toBeGreaterThan(0)
-      expect(notes).toEqual(['Download complete'])
+      expect(notes).toEqual(['completed'])
 
       const again = await engine.preview(ZOO)
       expect(again.ok && again.preview.kind === 'video' && again.preview.downloadedAt).toBe(job.finishedAt)

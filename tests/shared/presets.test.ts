@@ -29,7 +29,8 @@ describe('presets', () => {
       numberPlaylistFiles: true,
       speedLimitKBps: 0,
       watchClipboard: true,
-      closeToTray: true
+      closeToTray: true,
+      language: 'en'
     })
     expect(defaultSettings('D:\\V').presets).toHaveLength(5)
   })

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { access, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Api } from '@shared/ipc'
-import type { Job, JobStatus, Preview, Settings, StatusInfo } from '@shared/types'
+import type { Job, JobError, JobStatus, Preview, Settings, StatusInfo } from '@shared/types'
 import { validateSettingsPatch } from '../validate'
 import { needsPlaylistChoice } from '@shared/url'
 import { buildJobs, newPlaylistKeys } from './add-jobs'
@@ -19,7 +19,8 @@ export interface EngineDeps {
   bundledBinDir: string
   defaultDownloadDir: string
   isOnline(): boolean
-  notify(title: string, body: string): void
+  /** subject = video or playlist title; the main process words it in the UI language */
+  notify(kind: 'completed' | 'failed' | 'playlistCompleted', subject: string, error?: JobError): void
   log(level: 'info' | 'warn' | 'error', msg: string, data?: unknown): void
 }
 export interface Engine extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'windowAction'> {
@@ -92,9 +93,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     notify: (kind, job) => {
       if (kind === 'failed') deps.log('warn', 'job failed', { id: job.id, url: job.url, error: job.error })
       if (!store.settings().notifications) return
-      if (kind === 'completed') deps.notify('Download complete', job.title)
-      else if (kind === 'failed') deps.notify('Download failed', `${job.title} — ${job.error?.message ?? ''}`)
-      else deps.notify('Playlist complete', groupTitle(job))
+      deps.notify(kind, kind === 'playlistCompleted' ? groupTitle(job) : job.title, job.error)
     }
   })
 
