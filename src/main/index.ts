@@ -19,7 +19,7 @@ function createWindow(): BrowserWindow {
     minHeight: 560,
     show: false,
     autoHideMenuBar: true,
-    title: 'YT Downloader',
+    title: 'VIDown Pro',
     icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -62,7 +62,7 @@ function createWindow(): BrowserWindow {
 }
 
 app.whenReady().then(async () => {
-  electronApp.setAppUserModelId('com.ytdownloader.app')
+  electronApp.setAppUserModelId('com.vidownpro.app')
   app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
 
   const log = createLogger(join(userDataDir(), 'logs'))
@@ -80,7 +80,7 @@ app.whenReady().then(async () => {
     })
   } catch (e) {
     log('error', 'engine failed to start', String(e))
-    dialog.showErrorBox('YT Downloader', `The app could not start:\n${e instanceof Error ? e.message : e}`)
+    dialog.showErrorBox('VIDown Pro', `The app could not start:\n${e instanceof Error ? e.message : e}`)
     app.exit(1)
     return
   }

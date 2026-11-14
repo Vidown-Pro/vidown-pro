@@ -14,7 +14,7 @@ export function Sidebar({ page, onChange, activeCount }: { page: Page; onChange:
     <nav aria-label="Main" className="flex w-52 shrink-0 flex-col gap-1 border-r bg-sidebar p-3">
       <div className="mb-4 flex items-center gap-2.5 px-1.5 pt-1">
         <img src={logo} alt="" draggable={false} className="size-8" />
-        <span className="text-[15px] font-semibold tracking-tight">YT Downloader</span>
+        <span className="text-[15px] font-semibold tracking-tight">VIDown Pro</span>
       </div>
       {ITEMS.map(({ page: p, label, icon: Icon }) => (
         <button
