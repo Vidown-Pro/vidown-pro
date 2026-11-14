@@ -6,7 +6,8 @@ const base: DownloadOptions = {
   container: 'mkv',
   audioFormat: 'mp3',
   mp3Kbps: 192,
-  subtitles: { enabled: false, langs: ['en'], includeAuto: false, embed: true }
+  subtitles: { enabled: false, langs: ['en'], includeAuto: false, embed: true },
+  sponsorBlock: 'off'
 }
 
 const preset = (id: string, name: string, o: Partial<DownloadOptions>): Preset => ({
@@ -42,7 +43,8 @@ export function defaultSettings(downloadDir: string): Settings {
 
 /** Only the fields that change the output file. */
 export function optionsKey(o: DownloadOptions): string {
-  if (o.mode === 'audio') return `a|${o.audioFormat}|${o.audioFormat === 'mp3' ? o.mp3Kbps : ''}`
+  const sb = `sb:${o.sponsorBlock ?? 'off'}`
+  if (o.mode === 'audio') return `a|${o.audioFormat}|${o.audioFormat === 'mp3' ? o.mp3Kbps : ''}|${sb}`
   const s = o.subtitles
-  return `v|${o.maxHeight}|${o.container}|${s.enabled ? `${s.langs.join(',')}|${s.includeAuto}|${s.embed}` : ''}`
+  return `v|${o.maxHeight}|${o.container}|${s.enabled ? `${s.langs.join(',')}|${s.includeAuto}|${s.embed}` : ''}|${sb}`
 }

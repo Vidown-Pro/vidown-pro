@@ -34,5 +34,9 @@ describe('validateSettingsPatch', () => {
     expect(() => validateSettingsPatch({ presets: [{ ...good, name: '' }] })).toThrow()
     expect(() => validateSettingsPatch({ presets: [{ ...good, options: { ...DEFAULT_OPTIONS, container: 'avi' } }] })).toThrow()
     expect(() => validateSettingsPatch({ lastOptions: { ...DEFAULT_OPTIONS, mp3Kbps: 320 } })).toThrow()
+    expect(() => validateSettingsPatch({ lastOptions: { ...DEFAULT_OPTIONS, sponsorBlock: 'cut-everything' } })).toThrow()
+    expect(validateSettingsPatch({ lastOptions: { ...DEFAULT_OPTIONS, sponsorBlock: 'remove' } })).toBeTruthy()
+    const { sponsorBlock: _, ...older } = { ...DEFAULT_OPTIONS, sponsorBlock: 'off' }
+    expect(validateSettingsPatch({ lastOptions: older })).toBeTruthy()
   })
 })

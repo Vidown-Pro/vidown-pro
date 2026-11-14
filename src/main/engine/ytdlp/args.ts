@@ -41,6 +41,8 @@ function formatArgs(o: DownloadOptions, formatId?: string): string[] {
     }
   }
   args.push('--embed-chapters')
+  if (o.sponsorBlock === 'mark') args.push('--sponsorblock-mark', 'all')
+  else if (o.sponsorBlock === 'remove') args.push('--sponsorblock-remove', 'sponsor') // never intro/outro/filler
   // Resume pins the format chosen on the first run, falling back to the rule if YouTube dropped it.
   const f = formatId ? `${formatId}/${rule ?? 'bv*+ba/b'}` : rule
   return f ? ['-f', f, ...args] : args

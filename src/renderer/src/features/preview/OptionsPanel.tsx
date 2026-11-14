@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { BookmarkPlus } from 'lucide-react'
-import type { AudioFormat, Container, DownloadOptions, HeightOption, Preset, SubtitleOptions } from '@shared/types'
+import type { AudioFormat, Container, DownloadOptions, HeightOption, Preset, SponsorBlockMode, SubtitleOptions } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -244,6 +244,28 @@ export function OptionsPanel(props: Props): React.JSX.Element {
           </section>
         </>
       )}
+
+      <section className="space-y-1.5">
+        <h3 className="text-[12px] font-medium text-muted-foreground">Sponsor segments (SponsorBlock)</h3>
+        <Segmented<SponsorBlockMode>
+          label="Sponsor segments"
+          value={options.sponsorBlock ?? 'off'}
+          onChange={(sponsorBlock) => set({ sponsorBlock })}
+          items={[
+            { value: 'off', label: 'Off' },
+            { value: 'mark', label: 'Mark as chapters' },
+            { value: 'remove', label: 'Cut sponsors' }
+          ]}
+        />
+        {options.sponsorBlock === 'mark' && (
+          <p className="text-[12px] text-muted-foreground">Sponsor reads, intros and similar parts become chapters you can skip. Nothing is removed.</p>
+        )}
+        {options.sponsorBlock === 'remove' && (
+          <p className="text-[12px] text-muted-foreground">
+            Cuts paid sponsor reads out of the file. Other parts are kept. Cuts come from viewers&apos; marks and can be off by a second.
+          </p>
+        )}
+      </section>
     </div>
   )
 }

@@ -151,6 +151,25 @@ describe('subtitles', () => {
   })
 })
 
+describe('SponsorBlock (#5)', () => {
+  it('mark adds chapters for every category and removes nothing', () => {
+    const a = buildDownloadArgs(U, video({ sponsorBlock: 'mark' }), ctx)
+    expect(pair(a, '--sponsorblock-mark')).toBe('all')
+    expect(a).not.toContain('--sponsorblock-remove')
+  })
+  it('remove cuts only the sponsor category', () => {
+    const a = buildDownloadArgs(U, audio({ sponsorBlock: 'remove' }), ctx)
+    expect(pair(a, '--sponsorblock-remove')).toBe('sponsor')
+    expect(a).not.toContain('--sponsorblock-mark')
+  })
+  it('off (or missing in older saved options) does nothing', () => {
+    for (const o of [video({ sponsorBlock: 'off' }), video({ sponsorBlock: undefined })]) {
+      const a = buildDownloadArgs(U, o, ctx)
+      expect(a.some((x) => x.startsWith('--sponsorblock'))).toBe(false)
+    }
+  })
+})
+
 describe('resume and overwrite', () => {
   it('pins the recorded format with the rule as fallback', () => {
     expect(pair(buildDownloadArgs(U, video(), { ...ctx, formatId: '299+258' }), '-f')).toBe('299+258/bv*+ba/b')

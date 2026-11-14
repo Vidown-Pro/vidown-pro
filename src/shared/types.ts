@@ -11,6 +11,8 @@ export type JobStatus =
   | 'cancelled'
 export type Container = 'mkv' | 'mp4' | 'webm'
 export type AudioFormat = 'm4a' | 'opus' | 'mp3'
+/** off; mark = chapters only, nothing removed; remove = cut the 'sponsor' category only */
+export type SponsorBlockMode = 'off' | 'mark' | 'remove'
 export interface SubtitleOptions {
   enabled: boolean
   langs: string[]
@@ -24,6 +26,7 @@ export interface DownloadOptions {
   audioFormat: AudioFormat
   mp3Kbps: 128 | 192
   subtitles: SubtitleOptions
+  sponsorBlock?: SponsorBlockMode // missing in options saved before v1.1 = off
 }
 export type ErrorKind = 'network' | 'unavailable' | 'outdated' | 'botcheck' | 'disk' | 'unknown'
 export interface JobError {

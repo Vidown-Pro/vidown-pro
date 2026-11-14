@@ -15,6 +15,7 @@ export function isValidOptions(o: unknown): o is DownloadOptions {
     oneOf(x.container, ['mkv', 'mp4', 'webm'] as const) &&
     oneOf(x.audioFormat, ['m4a', 'opus', 'mp3'] as const) &&
     oneOf(x.mp3Kbps, [128, 192] as const) &&
+    (x.sponsorBlock === undefined || oneOf(x.sponsorBlock, ['off', 'mark', 'remove'] as const)) &&
     !!s &&
     isBool(s.enabled) &&
     isBool(s.includeAuto) &&
