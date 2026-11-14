@@ -4,7 +4,9 @@ import { EmptyState } from '@/components/EmptyState'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { DownloadsPage } from '@/features/downloads/DownloadsPage'
-import { PreviewSheet } from '@/features/preview/PreviewSheet'
+import { PlaylistChoiceDialog } from '@/features/add-url/PlaylistChoiceDialog'
+import { PreviewSheet, type PreviewRequest } from '@/features/preview/PreviewSheet'
+import { needsPlaylistChoice } from '@shared/url'
 import { Sidebar, type Page } from '@/features/shell/Sidebar'
 import { StatusBar } from '@/features/shell/StatusBar'
 import { useAppState } from '@/lib/store'
@@ -29,7 +31,9 @@ function useResolvedTheme(theme: 'system' | 'light' | 'dark' | undefined): 'ligh
 function App(): React.JSX.Element {
   const state = useAppState()
   const [page, setPage] = useState<Page>('downloads')
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [preview, setPreview] = useState<PreviewRequest | null>(null)
+  const [askChoice, setAskChoice] = useState<string | null>(null)
+  const add = (url: string): void => (needsPlaylistChoice(url) ? setAskChoice(url) : setPreview({ url }))
   const theme = useResolvedTheme(state?.settings.theme)
 
   if (!state)
@@ -46,7 +50,7 @@ function App(): React.JSX.Element {
         <div className="flex min-w-0 flex-1 flex-col">
           <main className="min-h-0 flex-1">
             {page === 'downloads' ? (
-              <DownloadsPage state={state} onAdd={setPreviewUrl} />
+              <DownloadsPage state={state} onAdd={add} />
             ) : (
               <EmptyState icon={SettingsIcon} title="Settings" hint="Settings arrive in a later step." />
             )}
@@ -54,7 +58,15 @@ function App(): React.JSX.Element {
           <StatusBar state={state} />
         </div>
       </div>
-      <PreviewSheet url={previewUrl} settings={state.settings} onClose={() => setPreviewUrl(null)} />
+      <PlaylistChoiceDialog
+        url={askChoice}
+        onCancel={() => setAskChoice(null)}
+        onChoose={(choice) => {
+          setPreview({ url: askChoice!, choice })
+          setAskChoice(null)
+        }}
+      />
+      <PreviewSheet request={preview} settings={state.settings} onClose={() => setPreview(null)} />
       <Toaster theme={theme} position="bottom-right" />
     </TooltipProvider>
   )

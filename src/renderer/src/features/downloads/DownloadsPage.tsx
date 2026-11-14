@@ -1,21 +1,14 @@
 import { Link2 } from 'lucide-react'
-import type { AppState, Job } from '@shared/types'
+import type { AppState } from '@shared/types'
 import { EmptyState } from '@/components/EmptyState'
+import { buildRows } from '@/lib/groups'
 import { UrlBar } from '../add-url/UrlBar'
 import { InterruptedBanner } from '../shell/InterruptedBanner'
+import { GroupRow } from './GroupRow'
 import { JobRow } from './JobRow'
 
-const FINISHED = new Set(['completed', 'cancelled'])
-
-/** Unfinished work in queue order on top, finished downloads (newest first) below. */
-export function sortJobs(jobs: Job[]): Job[] {
-  const open = jobs.filter((j) => !FINISHED.has(j.status)).sort((a, b) => a.queueOrder - b.queueOrder)
-  const done = jobs.filter((j) => FINISHED.has(j.status)).sort((a, b) => (b.finishedAt ?? b.createdAt) - (a.finishedAt ?? a.createdAt))
-  return [...open, ...done]
-}
-
 export function DownloadsPage({ state, onAdd }: { state: AppState; onAdd: (url: string) => void }): React.JSX.Element {
-  const jobs = sortJobs(state.jobs)
+  const rows = buildRows(state.jobs, state.groups)
   return (
     <div className="flex h-full flex-col">
       <header className="border-b px-5 pt-5 pb-4">
@@ -24,11 +17,9 @@ export function DownloadsPage({ state, onAdd }: { state: AppState; onAdd: (url: 
       </header>
       <InterruptedBanner state={state} />
       <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
-        {jobs.length ? (
+        {rows.length ? (
           <ul className="space-y-0.5" aria-label="Downloads">
-            {jobs.map((j) => (
-              <JobRow key={j.id} job={j} />
-            ))}
+            {rows.map((r) => (r.kind === 'job' ? <JobRow key={r.job.id} job={r.job} /> : <GroupRow key={r.group.id} group={r.group} jobs={r.jobs} />))}
           </ul>
         ) : (
           <EmptyState icon={Link2} title="Paste a YouTube link to get started" hint="Videos and playlists both work. You'll pick quality and format before anything downloads." />

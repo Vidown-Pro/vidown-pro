@@ -9,9 +9,9 @@ interface Props {
   heights: HeightOption[]
   audioSizes?: { m4a?: number; opus?: number }
   durationSec?: number
+  /** false for playlists: sizes per video are unknown */
+  showSizes?: boolean
 }
-
-const size = (n?: number): string => (n === undefined ? '—' : `~${formatBytes(n)}`)
 
 function Choice({ selected, onSelect, label, hint, detail }: { selected: boolean; onSelect: () => void; label: string; hint?: string; detail?: string }): React.JSX.Element {
   return (
@@ -36,7 +36,8 @@ function Choice({ selected, onSelect, label, hint, detail }: { selected: boolean
   )
 }
 
-export function OptionsPanel({ options, onChange, heights, audioSizes = {}, durationSec }: Props): React.JSX.Element {
+export function OptionsPanel({ options, onChange, heights, audioSizes = {}, durationSec, showSizes = true }: Props): React.JSX.Element {
+  const size = (n?: number): string | undefined => (!showSizes ? undefined : n === undefined ? '—' : `~${formatBytes(n)}`)
   const set = (patch: Partial<DownloadOptions>): void => onChange({ ...options, ...patch })
   // maxHeight is a cap: 720 on a 480p-max video selects 480
   const shownHeight = options.maxHeight === null ? null : (heights.find((h) => h.height <= options.maxHeight!)?.height ?? null)

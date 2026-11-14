@@ -1,53 +1,71 @@
 import { useEffect, useState } from 'react'
-import { AlertCircle, Download, ListVideo } from 'lucide-react'
+import { AlertCircle, Download } from 'lucide-react'
 import { toast } from 'sonner'
-import type { DownloadOptions, JobError, Preview, Settings } from '@shared/types'
+import type { DownloadOptions, HeightOption, JobError, Preview, Settings } from '@shared/types'
 import { DEFAULT_OPTIONS } from '@shared/presets'
-import { EmptyState } from '@/components/EmptyState'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { saveSettings } from '@/lib/store'
 import { errorMessage } from '@/lib/utils'
 import { OptionsPanel } from './OptionsPanel'
+import { PlaylistPreview } from './PlaylistPreview'
 import { VideoPreview } from './VideoPreview'
 
+export interface PreviewRequest {
+  url: string
+  choice?: 'video' | 'playlist'
+}
 type Load = { status: 'loading' } | { status: 'error'; error: JobError } | { status: 'ready'; preview: Preview }
+
+// A playlist's quality is a rule for every video ("720p or the best below it").
+const PLAYLIST_HEIGHTS: HeightOption[] = [2160, 1440, 1080, 720, 480, 360].map((height) => ({ height }))
 
 export function initialOptions(s: Settings): DownloadOptions {
   return s.lastOptions ?? s.presets.find((p) => p.id === s.defaultPresetId)?.options ?? DEFAULT_OPTIONS
 }
 
-export function PreviewSheet({ url, settings, onClose }: { url: string | null; settings: Settings; onClose: () => void }): React.JSX.Element {
+export function PreviewSheet({ request, settings, onClose }: { request: PreviewRequest | null; settings: Settings; onClose: () => void }): React.JSX.Element {
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [options, setOptions] = useState<DownloadOptions>(() => initialOptions(settings))
+  const [selected, setSelected] = useState<Set<string>>(new Set())
   const [busy, setBusy] = useState(false)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!url) return
+    if (!request) return
     let live = true
     setLoad({ status: 'loading' })
     setOptions(initialOptions(settings))
     window.api
-      .preview(url)
-      .then((r) => live && setLoad(r.ok ? { status: 'ready', preview: r.preview } : { status: 'error', error: r.error }))
+      .preview(request.url, request.choice)
+      .then((r) => {
+        if (!live) return
+        if (!r.ok) return setLoad({ status: 'error', error: r.error })
+        setLoad({ status: 'ready', preview: r.preview })
+        // "only new videos": anything downloaded before starts unchecked
+        if (r.preview.kind === 'playlist') setSelected(new Set(r.preview.entries.filter((e) => !e.downloadedAt).map((e) => e.key)))
+      })
       .catch((e) => live && setLoad({ status: 'error', error: { kind: 'unknown', message: errorMessage(e), details: '' } }))
     return () => {
       live = false
     }
     // settings intentionally not a dependency: re-fetch only when the link changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, attempt])
+  }, [request, attempt])
+
+  const preview = load.status === 'ready' ? load.preview : null
+  const count = preview?.kind === 'playlist' ? selected.size : 1
 
   const download = async (): Promise<void> => {
-    if (!url) return
+    if (!request || !preview) return
     setBusy(true)
     try {
-      const r = await window.api.addJobs({ url, options })
+      const selectedKeys = preview.kind === 'playlist' ? preview.entries.filter((e) => selected.has(e.key)).map((e) => e.key) : undefined
+      const r = await window.api.addJobs({ url: request.url, options, selectedKeys })
       void saveSettings({ lastOptions: options })
       if (r.added) toast.success(r.added === 1 ? 'Added to downloads' : `Added ${r.added} videos`)
-      else toast.info('Already in the queue with these options')
+      if (r.duplicates) toast.info(r.duplicates === 1 ? 'Already in the queue with these options' : `${r.duplicates} were already in the queue`)
       onClose()
     } catch (e) {
       toast.error(errorMessage(e))
@@ -56,23 +74,27 @@ export function PreviewSheet({ url, settings, onClose }: { url: string | null; s
     }
   }
 
-  const video = load.status === 'ready' && load.preview.kind === 'video' ? load.preview : null
-
   return (
-    <Sheet open={!!url} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="flex w-[440px] flex-col gap-0 sm:max-w-[440px]">
+    <Sheet open={!!request} onOpenChange={(open) => !open && onClose()}>
+      <SheetContent className="flex w-115 flex-col gap-0 sm:max-w-115">
         <SheetHeader className="border-b">
-          <SheetTitle>New download</SheetTitle>
-          <SheetDescription className="truncate">{url}</SheetDescription>
+          <SheetTitle>{preview?.kind === 'playlist' ? 'New playlist download' : 'New download'}</SheetTitle>
+          <SheetDescription className="truncate">{request?.url}</SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto p-4">
           {load.status === 'loading' && (
             <div className="space-y-3" aria-busy="true" aria-label="Loading video info">
-              <Skeleton className="aspect-video w-full rounded-lg" />
-              <Skeleton className="h-5 w-4/5" />
-              <Skeleton className="h-4 w-1/2" />
-              <p className="pt-2 text-[12px] text-muted-foreground">Getting video info from YouTube — this can take a few seconds.</p>
+              <div className="flex gap-3">
+                <Skeleton className="aspect-video w-40 rounded-lg" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-4 w-2/3" />
+                </div>
+              </div>
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-40 w-full" />
+              <p className="text-[12px] text-muted-foreground">Getting info from YouTube — big playlists can take a little while.</p>
             </div>
           )}
           {load.status === 'error' && (
@@ -85,20 +107,24 @@ export function PreviewSheet({ url, settings, onClose }: { url: string | null; s
               </Button>
             </div>
           )}
-          {load.status === 'ready' && load.preview.kind === 'playlist' && (
-            <EmptyState icon={ListVideo} title="Playlists are coming next" hint="This build downloads single videos. Playlist support is the next step." />
-          )}
-          {video && (
+          {preview?.kind === 'video' && (
             <div className="space-y-5">
-              <VideoPreview video={video} />
-              <OptionsPanel options={options} onChange={setOptions} heights={video.heights} audioSizes={video.audioSizes} durationSec={video.durationSec} />
+              <VideoPreview video={preview} />
+              <OptionsPanel options={options} onChange={setOptions} heights={preview.heights} audioSizes={preview.audioSizes} durationSec={preview.durationSec} />
+            </div>
+          )}
+          {preview?.kind === 'playlist' && (
+            <div className="space-y-5">
+              <PlaylistPreview playlist={preview} selected={selected} onChange={setSelected} />
+              <OptionsPanel options={options} onChange={setOptions} heights={PLAYLIST_HEIGHTS} showSizes={false} />
             </div>
           )}
         </div>
 
         <SheetFooter className="border-t">
-          <Button disabled={!video || busy} onClick={download} className="w-full">
-            <Download aria-hidden /> Download
+          <Button disabled={!preview || busy || count === 0} onClick={download} className="w-full">
+            <Download aria-hidden />
+            {preview?.kind === 'playlist' ? `Download ${count} video${count === 1 ? '' : 's'}` : 'Download'}
           </Button>
         </SheetFooter>
       </SheetContent>
