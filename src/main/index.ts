@@ -5,6 +5,7 @@ import { createEngine, type Engine } from './engine'
 import { registerIpc } from './ipc'
 import { createLogger } from './log'
 import { bundledBinDir, userDataDir } from './paths'
+import icon from '../../resources/icon.png?asset'
 
 let win: BrowserWindow | null = null
 let engine: Engine | null = null
@@ -19,6 +20,7 @@ function createWindow(): BrowserWindow {
     show: false,
     autoHideMenuBar: true,
     title: 'YT Downloader',
+    icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

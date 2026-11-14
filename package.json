@@ -20,7 +20,8 @@
     "build:win": "npm run build && electron-builder --win",
     "test": "vitest run --exclude \"tests/smoke/**\"",
     "test:smoke": "vitest run tests/smoke",
-    "fetch-bin": "node scripts/fetch-binaries.mjs"
+    "fetch-bin": "node scripts/fetch-binaries.mjs",
+    "make-icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",
