@@ -1,0 +1,364 @@
+import { mkdtemp } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { JobStore } from '../../../src/main/engine/store/job-store'
+import { Scheduler } from '../../../src/main/engine/scheduler'
+import type { RunHandle, RunResult } from '../../../src/main/engine/ytdlp/process'
+import type { Job } from '@shared/types'
+import { mkJob, settle } from '../../helpers/jobs'
+
+interface FakeRun {
+  job: Job
+  kills: number
+  out(line: string): void
+  err(line: string): void
+  exit(code: number | null, tail?: string[]): void
+}
+
+const P = (o: object): string => '@@P ' + JSON.stringify(o)
+const prog = (downloaded: number, extra: object = {}): string =>
+  P({ status: 'downloading', downloaded_bytes: downloaded, total_bytes: 1000, speed: 10, eta: 5, ...extra })
+
+let store: JobStore
+let sched: Scheduler
+let runs: FakeRun[]
+let online: boolean
+let clock: number
+let files: Map<string, { size: number; mtimeMs: number }>
+let removed: string[]
+let notes: [string, string][]
+
+async function setup(jobs: Job[], settings: { maxConcurrent?: number; autoRetries?: number } = {}): Promise<void> {
+  const dir = await mkdtemp(join(tmpdir(), 'ytd-sched-'))
+  store = await JobStore.load(dir, 'D:\\V')
+  store.setSettings({ maxConcurrent: 2, autoRetries: 3, ...settings })
+  store.add(jobs)
+  runs = []
+  online = true
+  clock = 10_000
+  files = new Map()
+  removed = []
+  notes = []
+  sched = new Scheduler({
+    store,
+    start: (job, onLine): RunHandle => {
+      let resolve!: (r: RunResult) => void
+      const done = new Promise<RunResult>((r) => (resolve = r))
+      const run: FakeRun = {
+        job: { ...job },
+        kills: 0,
+        out: (l) => onLine(l, 'out'),
+        err: (l) => onLine(l, 'err'),
+        exit: (code, tail = []) => resolve({ exitCode: code, stderrTail: tail })
+      }
+      runs.push(run)
+      return {
+        pid: 1000 + runs.length,
+        done,
+        kill: async () => {
+          run.kills++
+          resolve({ exitCode: null, stderrTail: [] })
+        }
+      }
+    },
+    isOnline: () => online,
+    statFile: async (p) => files.get(p) ?? null,
+    removeDir: async (p) => {
+      removed.push(p)
+    },
+    notify: (kind, job) => notes.push([kind, job.id]),
+    now: () => clock
+  })
+}
+
+const job = (id: string): Job => store.get(id)!
+
+beforeEach(() => {
+  runs = []
+})
+
+describe('Scheduler starting', () => {
+  it('starts up to maxConcurrent in queueOrder', async () => {
+    await setup([mkJob(3, { queueOrder: 3 }), mkJob(1, { queueOrder: 1 }), mkJob(2, { queueOrder: 2 })])
+    sched.tick()
+    expect(runs.map((r) => r.job.id)).toEqual(['j1', 'j2'])
+    expect(job('j1')).toMatchObject({ status: 'starting', pid: 1001, startedAt: 10_000 })
+    expect(job('j3').status).toBe('queued')
+    expect(sched.activeCount()).toBe(2)
+  })
+
+  it('offline starts nothing', async () => {
+    await setup([mkJob(1)])
+    online = false
+    sched.tick()
+    expect(runs).toHaveLength(0)
+    online = true
+    sched.tick()
+    expect(runs).toHaveLength(1)
+  })
+
+  it('starts the next job when one finishes', async () => {
+    await setup([mkJob(1), mkJob(2)], { maxConcurrent: 1 })
+    sched.tick()
+    files.set('F1', { size: 10, mtimeMs: clock })
+    runs[0].out('@@FILE F1')
+    runs[0].exit(0)
+    await settle()
+    expect(runs.map((r) => r.job.id)).toEqual(['j1', 'j2'])
+  })
+})
+
+describe('Scheduler output handling', () => {
+  it('progress moves to downloading and records the format', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].out('@@FMT 299+258')
+    runs[0].out(prog(100))
+    expect(job('j1')).toMatchObject({
+      status: 'downloading',
+      formatId: '299+258',
+      progress: { downloaded: 100, total: 1000, speed: 10, eta: 5, stage: 'Video' }
+    })
+    runs[0].out(P({ status: 'finished', downloaded_bytes: 1000, total_bytes: 1000 }))
+    runs[0].out(prog(50))
+    expect(job('j1').progress).toMatchObject({ downloaded: 50, stage: 'Audio' })
+  })
+
+  it('single-stream downloads have no stage label', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].out('@@FMT 140')
+    runs[0].out(prog(100))
+    expect(job('j1').progress?.stage).toBeUndefined()
+  })
+
+  it('postprocess sets processing', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].err('@@PP started Merger')
+    expect(job('j1')).toMatchObject({ status: 'processing', progress: { stage: 'Merging' } })
+  })
+})
+
+describe('Scheduler completion', () => {
+  it('completes only when file exists', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    files.set('X', { size: 10, mtimeMs: clock })
+    runs[0].out('@@FILE X')
+    runs[0].exit(0)
+    await settle()
+    expect(job('j1')).toMatchObject({ status: 'completed', filePath: 'X', finishedAt: 10_000 })
+    expect(job('j1').alreadyExisted).toBeFalsy()
+    expect(job('j1').pid).toBeUndefined()
+    expect(removed).toEqual([job('j1').tempDir])
+    expect(notes).toEqual([['completed', 'j1']])
+  })
+
+  it('exit 0 without file is a failure', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].out('@@FILE X')
+    runs[0].exit(0)
+    await settle()
+    expect(job('j1')).toMatchObject({ status: 'failed', error: { kind: 'unknown', message: 'Finished but the output file is missing.' } })
+  })
+
+  it('an empty output file is a failure', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    files.set('X', { size: 0, mtimeMs: clock })
+    runs[0].out('@@FILE X')
+    runs[0].exit(0)
+    await settle()
+    expect(job('j1').status).toBe('failed')
+  })
+
+  it('marks alreadyExisted when the file predates the job', async () => {
+    await setup([mkJob(1, { createdAt: 5_000 })])
+    sched.tick()
+    files.set('X', { size: 10, mtimeMs: 4_000 })
+    runs[0].out('@@FILE X')
+    runs[0].exit(0)
+    await settle()
+    expect(job('j1')).toMatchObject({ status: 'completed', alreadyExisted: true })
+    sched.replace('j1')
+    expect(job('j1')).toMatchObject({ forceOverwrite: true })
+    expect(job('j1').alreadyExisted).toBeFalsy()
+    expect(runs[1].job).toMatchObject({ id: 'j1', forceOverwrite: true })
+  })
+
+  it('a replaced file is not reported as already existing', async () => {
+    await setup([mkJob(1, { createdAt: 5_000, forceOverwrite: true })])
+    sched.tick()
+    files.set('X', { size: 10, mtimeMs: 4_000 })
+    runs[0].out('@@FILE X')
+    runs[0].exit(0)
+    await settle()
+    expect(job('j1').alreadyExisted).toBeFalsy()
+    expect(job('j1').forceOverwrite).toBeFalsy()
+  })
+
+  it('playlist completed notifies once', async () => {
+    await setup([mkJob(1, { groupId: 'g' }), mkJob(2, { groupId: 'g' })])
+    sched.tick()
+    files.set('A', { size: 1, mtimeMs: clock })
+    files.set('B', { size: 1, mtimeMs: clock })
+    runs[0].out('@@FILE A')
+    runs[0].exit(0)
+    await settle()
+    expect(notes).toEqual([])
+    runs[1].out('@@FILE B')
+    runs[1].exit(0)
+    await settle()
+    expect(notes).toEqual([['playlistCompleted', 'j2']])
+  })
+})
+
+describe('Scheduler pause / resume / cancel', () => {
+  it('pause during starting kills once and ends paused', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    const a = sched.pause('j1')
+    const b = sched.pause('j1')
+    await Promise.all([a, b])
+    await settle()
+    expect(runs[0].kills).toBe(1)
+    expect(job('j1').status).toBe('paused')
+    expect(job('j1').pid).toBeUndefined()
+    sched.tick()
+    expect(runs).toHaveLength(1)
+  })
+
+  it('pausing a queued job does not start it', async () => {
+    await setup([mkJob(1)], { maxConcurrent: 1 })
+    await sched.pause('j1')
+    sched.tick()
+    expect(job('j1').status).toBe('paused')
+    expect(runs).toHaveLength(0)
+  })
+
+  it('resume keeps formatId', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].out('@@FMT 299+258')
+    await sched.pause('j1')
+    await settle()
+    sched.resume('j1')
+    expect(runs[1].job).toMatchObject({ id: 'j1', formatId: '299+258' })
+  })
+
+  it('flags restart when resume could not continue', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].out(prog(5_000_000, { total_bytes: 9_000_000 }))
+    await sched.pause('j1')
+    await settle()
+    sched.resume('j1')
+    runs[1].out(prog(1024, { total_bytes: 9_000_000 }))
+    expect(job('j1').restartedFromZero).toBe(true)
+    await sched.pause('j1')
+    await settle()
+    sched.resume('j1')
+    expect(job('j1').restartedFromZero).toBeFalsy()
+  })
+
+  it('a resume that continues is not flagged', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].out(prog(5_000_000, { total_bytes: 9_000_000 }))
+    await sched.pause('j1')
+    await settle()
+    sched.resume('j1')
+    runs[1].out(prog(5_000_100, { total_bytes: 9_000_000 }))
+    expect(job('j1').restartedFromZero).toBeFalsy()
+  })
+
+  it('cancel removes temp', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    await sched.cancel('j1')
+    await settle()
+    expect(job('j1').status).toBe('cancelled')
+    expect(removed).toEqual([job('j1').tempDir])
+    expect(runs[0].kills).toBe(1)
+  })
+
+  it('cancel of a paused job removes temp without a process', async () => {
+    await setup([mkJob(1, { status: 'paused' })])
+    await sched.cancel('j1')
+    expect(job('j1').status).toBe('cancelled')
+    expect(removed).toEqual([job('j1').tempDir])
+  })
+
+  it('move top and bottom', async () => {
+    await setup([mkJob(1), mkJob(2), mkJob(3)], { maxConcurrent: 1 })
+    sched.move('j3', 'top')
+    expect(job('j3').queueOrder).toBe(0)
+    sched.move('j1', 'bottom')
+    expect(job('j1').queueOrder).toBe(3)
+  })
+
+  it('shutdown interrupts active', async () => {
+    await setup([mkJob(1), mkJob(2), mkJob(3)])
+    sched.tick()
+    await sched.shutdown()
+    expect(job('j1').status).toBe('interrupted')
+    expect(job('j2').status).toBe('interrupted')
+    expect(job('j3').status).toBe('queued')
+    expect(runs.every((r) => r.kills === 1)).toBe(true)
+    sched.tick()
+    expect(runs).toHaveLength(2)
+  })
+})
+
+describe('Scheduler failures', () => {
+  const NET = ['ERROR: [download] Got error: The read operation timed out']
+
+  it('network failure schedules retry', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].exit(1, NET)
+    await settle()
+    expect(job('j1')).toMatchObject({ status: 'queued', attempts: 1, retryAt: 25_000, error: { kind: 'network' } })
+    sched.tick()
+    expect(runs).toHaveLength(1)
+    clock += 15_000
+    sched.tick()
+    expect(runs).toHaveLength(2)
+    expect(job('j1').error).toBeUndefined()
+  })
+
+  it('gives up after autoRetries network failures', async () => {
+    await setup([mkJob(1)])
+    const delays: number[] = []
+    for (let i = 0; i < 4; i++) {
+      sched.tick()
+      runs[i].exit(1, NET)
+      await settle()
+      if (job('j1').retryAt) {
+        delays.push(job('j1').retryAt! - clock)
+        clock = job('j1').retryAt!
+      }
+    }
+    expect(delays).toEqual([15_000, 60_000, 240_000])
+    expect(job('j1')).toMatchObject({ status: 'failed', attempts: 3, error: { kind: 'network' } })
+    expect(notes).toEqual([['failed', 'j1']])
+  })
+
+  it('unavailable fails immediately', async () => {
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].exit(1, ['ERROR: [youtube] v1: This video is unavailable'])
+    await settle()
+    expect(job('j1')).toMatchObject({ status: 'failed', attempts: 0, error: { kind: 'unavailable' } })
+  })
+
+  it('retry resets attempts and requeues', async () => {
+    await setup([mkJob(1, { status: 'failed', attempts: 3 })])
+    sched.retry('j1')
+    expect(runs).toHaveLength(1)
+    expect(job('j1')).toMatchObject({ status: 'starting', attempts: 0 })
+  })
+})

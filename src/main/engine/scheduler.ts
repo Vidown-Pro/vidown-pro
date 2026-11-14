@@ -1,0 +1,246 @@
+import type { Job, JobError, JobStatus } from '@shared/types'
+import type { JobStore } from './store/job-store'
+import { classifyError } from './ytdlp/errors'
+import { parseLine, stageForPostprocessor } from './ytdlp/output'
+import type { RunHandle, RunResult } from './ytdlp/process'
+
+export interface SchedulerDeps {
+  store: JobStore
+  start(job: Job, onLine: (line: string, stream: 'out' | 'err') => void): RunHandle
+  isOnline(): boolean
+  statFile(path: string): Promise<{ size: number; mtimeMs: number } | null>
+  removeDir(path: string): Promise<void>
+  notify(kind: 'completed' | 'failed' | 'playlistCompleted', job: Job): void
+  now?: () => number
+}
+
+export const RETRY_DELAYS_MS = [15_000, 60_000, 240_000]
+const ACTIVE: JobStatus[] = ['starting', 'downloading', 'processing', 'pausing']
+const RESUMABLE: JobStatus[] = ['paused', 'interrupted', 'failed', 'cancelled']
+const TERMINAL: JobStatus[] = ['completed', 'failed', 'cancelled']
+
+type Intent = 'pause' | 'cancel' | 'shutdown'
+interface RunState {
+  handle: RunHandle
+  finished: Promise<void>
+  parts: number // 2 when video and audio download separately
+  finishedParts: number
+  sawProgress: boolean
+  prevDownloaded: number
+  filePath?: string
+}
+
+export class Scheduler {
+  private runs = new Map<string, RunState>()
+  private intents = new Map<string, Intent>()
+  private stopped = false
+
+  constructor(private deps: SchedulerDeps) {}
+
+  private get store(): JobStore {
+    return this.deps.store
+  }
+  private now(): number {
+    return this.deps.now?.() ?? Date.now()
+  }
+
+  activeCount(): number {
+    return this.store.jobs().filter((j) => ACTIVE.includes(j.status)).length
+  }
+
+  tick(): void {
+    if (this.stopped || !this.deps.isOnline()) return
+    const free = this.store.settings().maxConcurrent - this.activeCount()
+    if (free <= 0) return
+    const now = this.now()
+    this.store
+      .jobs()
+      .filter((j) => j.status === 'queued' && (!j.retryAt || j.retryAt <= now))
+      .sort((a, b) => a.queueOrder - b.queueOrder)
+      .slice(0, free)
+      .forEach((j) => this.startJob(j))
+  }
+
+  async pause(id: string): Promise<void> {
+    const job = this.store.get(id)
+    if (!job) return
+    if (job.status === 'queued') {
+      this.store.update(id, { status: 'paused', retryAt: undefined })
+      return
+    }
+    const run = this.runs.get(id)
+    if (!run || job.status === 'pausing' || this.intents.has(id)) return
+    this.intents.set(id, 'pause')
+    this.store.update(id, { status: 'pausing' })
+    await run.handle.kill()
+  }
+
+  resume(id: string): void {
+    this.requeue(id, {})
+  }
+
+  retry(id: string): void {
+    this.requeue(id, { attempts: 0 })
+  }
+
+  async cancel(id: string): Promise<void> {
+    const job = this.store.get(id)
+    if (!job) return
+    const run = this.runs.get(id)
+    if (run) {
+      if (this.intents.get(id) === 'cancel') return
+      this.intents.set(id, 'cancel')
+      await run.handle.kill()
+    } else if (job.status !== 'completed' && job.status !== 'cancelled') {
+      this.store.update(id, { status: 'cancelled', retryAt: undefined })
+      await this.deps.removeDir(job.tempDir)
+    }
+  }
+
+  replace(id: string): void {
+    if (this.store.get(id)?.status !== 'completed') return
+    this.store.update(id, { status: 'queued', forceOverwrite: true, alreadyExisted: false, error: undefined })
+    this.tick()
+  }
+
+  move(id: string, to: 'top' | 'bottom'): void {
+    const orders = this.store.jobs().map((j) => j.queueOrder)
+    this.store.update(id, { queueOrder: to === 'top' ? Math.min(...orders) - 1 : Math.max(...orders) + 1 })
+    this.tick()
+  }
+
+  async shutdown(): Promise<void> {
+    this.stopped = true
+    const active = [...this.runs.entries()]
+    for (const [id] of active) this.intents.set(id, 'shutdown')
+    await Promise.all(active.map(([, run]) => run.handle.kill()))
+    await Promise.all(active.map(([, run]) => run.finished))
+    await this.store.flush()
+  }
+
+  private requeue(id: string, extra: Partial<Job>): void {
+    const job = this.store.get(id)
+    if (!job || !RESUMABLE.includes(job.status)) return
+    this.store.update(id, { status: 'queued', error: undefined, retryAt: undefined, restartedFromZero: false, ...extra })
+    this.tick()
+  }
+
+  private startJob(job: Job): void {
+    const started = this.store.update(job.id, {
+      status: 'starting',
+      startedAt: this.now(),
+      error: undefined,
+      retryAt: undefined,
+      progress: job.progress && { ...job.progress, stage: undefined, speed: undefined, eta: undefined }
+    })
+    const state = {
+      parts: job.formatId ? job.formatId.split('+').length : 1,
+      finishedParts: 0,
+      sawProgress: false,
+      prevDownloaded: job.progress?.downloaded ?? 0
+    } as RunState
+    state.handle = this.deps.start(started, (line) => this.onLine(job.id, state, line))
+    this.runs.set(job.id, state)
+    this.store.update(job.id, { pid: state.handle.pid })
+    state.finished = state.handle.done.then((r) => this.onExit(job.id, state, r))
+  }
+
+  private onLine(id: string, st: RunState, line: string): void {
+    const ev = parseLine(line)
+    const job = ev && this.store.get(id)
+    if (!ev || !job) return
+    const stopping = job.status === 'pausing' || this.intents.has(id)
+    switch (ev.type) {
+      case 'format':
+        st.parts = ev.formatId.split('+').length
+        this.store.update(id, { formatId: ev.formatId })
+        break
+      case 'file':
+        st.filePath = ev.path
+        this.store.update(id, { filePath: ev.path })
+        break
+      case 'postprocess':
+        if (stopping) break
+        this.store.update(id, {
+          status: 'processing',
+          progress: { downloaded: job.progress?.downloaded ?? 0, total: job.progress?.total, totalIsEstimate: false, stage: stageForPostprocessor(ev.name) }
+        })
+        break
+      case 'progress': {
+        if (ev.finished) {
+          st.finishedParts++
+          break
+        }
+        const patch: Partial<Job> = {
+          progress: {
+            downloaded: ev.downloaded,
+            total: ev.total,
+            totalIsEstimate: ev.totalIsEstimate,
+            speed: ev.speed,
+            eta: ev.eta,
+            stage: st.parts === 2 ? (st.finishedParts === 0 ? 'Video' : 'Audio') : undefined
+          }
+        }
+        if (!st.sawProgress) {
+          st.sawProgress = true
+          if (ev.downloaded < st.prevDownloaded / 2) patch.restartedFromZero = true
+        }
+        if (job.status === 'starting' && !stopping) patch.status = 'downloading'
+        this.store.update(id, patch, patch.status || patch.restartedFromZero ? 'now' : 'throttled')
+        break
+      }
+    }
+  }
+
+  private async onExit(id: string, st: RunState, r: RunResult): Promise<void> {
+    this.runs.delete(id)
+    const intent = this.intents.get(id)
+    this.intents.delete(id)
+    const job = this.store.get(id)
+    if (job) {
+      const base: Partial<Job> = { pid: undefined, progress: job.progress && { ...job.progress, speed: undefined, eta: undefined } }
+      if (intent === 'pause') this.store.update(id, { ...base, status: 'paused' })
+      else if (intent === 'shutdown') this.store.update(id, { ...base, status: 'interrupted' })
+      else if (intent === 'cancel') {
+        this.store.update(id, { ...base, status: 'cancelled' })
+        await this.deps.removeDir(job.tempDir)
+      } else if (r.exitCode === 0) await this.complete(job, st, base)
+      else this.fail(job, classifyError(r.stderrTail), base)
+    }
+    this.tick()
+  }
+
+  private async complete(job: Job, st: RunState, base: Partial<Job>): Promise<void> {
+    const path = st.filePath ?? job.filePath
+    const stat = path ? await this.deps.statFile(path) : null
+    if (!path || !stat || stat.size <= 0) {
+      this.fail(job, { kind: 'unknown', message: 'Finished but the output file is missing.', details: '' }, base)
+      return
+    }
+    const done = this.store.update(job.id, {
+      ...base,
+      status: 'completed',
+      filePath: path,
+      finishedAt: this.now(),
+      // --print hides yt-dlp's "already downloaded" notice, so an existing file shows up as older than the job
+      alreadyExisted: !job.forceOverwrite && stat.mtimeMs < job.createdAt,
+      forceOverwrite: false,
+      fileMissing: false,
+      error: undefined
+    })
+    await this.deps.removeDir(job.tempDir)
+    if (!job.groupId) this.deps.notify('completed', done)
+    else if (this.store.jobs().every((j) => j.groupId !== job.groupId || TERMINAL.includes(j.status)))
+      this.deps.notify('playlistCompleted', done)
+  }
+
+  private fail(job: Job, error: JobError, base: Partial<Job>): void {
+    if (error.kind === 'network' && job.attempts < this.store.settings().autoRetries) {
+      const attempts = job.attempts + 1
+      const delay = RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1]
+      this.store.update(job.id, { ...base, status: 'queued', attempts, retryAt: this.now() + delay, error })
+      return
+    }
+    this.deps.notify('failed', this.store.update(job.id, { ...base, status: 'failed', error }))
+  }
+}

@@ -1,0 +1,89 @@
+import { mkdtemp, readFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { JobStore } from '../../../../src/main/engine/store/job-store'
+import type { Job } from '@shared/types'
+import { mkJob } from '../../../helpers/jobs'
+
+let dir: string
+const readJobs = async (): Promise<Job[]> => JSON.parse(await readFile(join(dir, 'jobs.json'), 'utf8')).jobs
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'ytd-store-'))
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+})
+afterEach(() => vi.useRealTimers())
+
+describe('JobStore', () => {
+  it('starts with default settings for the given folder', async () => {
+    const s = await JobStore.load(dir, 'D:\\Videos')
+    expect(s.settings()).toMatchObject({ downloadDir: 'D:\\Videos', maxConcurrent: 2 })
+    expect(s.jobs()).toEqual([])
+  })
+
+  it('persists status changes immediately', async () => {
+    const s = await JobStore.load(dir, 'D:\\V')
+    s.add([mkJob(1)])
+    s.update('j1', { status: 'paused' })
+    await vi.waitFor(async () => expect((await readJobs())[0].status).toBe('paused'))
+    const again = await JobStore.load(dir, 'D:\\V')
+    expect(again.get('j1')?.status).toBe('paused')
+  })
+
+  it('throttles progress saves', async () => {
+    const s = await JobStore.load(dir, 'D:\\V')
+    s.add([mkJob(1)])
+    await vi.waitFor(async () => expect(await readJobs()).toHaveLength(1))
+    s.update('j1', { progress: { downloaded: 1, totalIsEstimate: false } }, 'throttled')
+    s.update('j1', { progress: { downloaded: 2, totalIsEstimate: false } }, 'throttled')
+    await new Promise((r) => setImmediate(r))
+    expect((await readJobs())[0].progress).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(2000)
+    await vi.waitFor(async () => expect((await readJobs())[0].progress?.downloaded).toBe(2))
+  })
+
+  it('batches change events', async () => {
+    const s = await JobStore.load(dir, 'D:\\V')
+    s.add([mkJob(1)])
+    await vi.advanceTimersByTimeAsync(250)
+    const seen = vi.fn()
+    s.onChange(seen)
+    s.update('j1', { status: 'starting' })
+    s.update('j1', { status: 'downloading' })
+    s.update('j1', { progress: { downloaded: 5, totalIsEstimate: false } }, 'throttled')
+    expect(seen).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(250)
+    expect(seen).toHaveBeenCalledTimes(1)
+    const patch = seen.mock.calls[0][0]
+    expect(patch.upsert).toHaveLength(1)
+    expect(patch.upsert[0]).toMatchObject({ id: 'j1', status: 'downloading', progress: { downloaded: 5 } })
+    expect(patch.remove).toEqual([])
+  })
+
+  it('reports removals in the patch', async () => {
+    const s = await JobStore.load(dir, 'D:\\V')
+    s.add([mkJob(1)])
+    await vi.advanceTimersByTimeAsync(250)
+    const seen = vi.fn()
+    s.onChange(seen)
+    s.remove('j1')
+    await vi.advanceTimersByTimeAsync(250)
+    expect(seen.mock.calls[0][0]).toMatchObject({ upsert: [], remove: ['j1'] })
+    expect(s.get('j1')).toBeUndefined()
+  })
+
+  it('findCompleted only returns completed jobs with the key', async () => {
+    const s = await JobStore.load(dir, 'D:\\V')
+    s.add([mkJob(1, { status: 'failed' }), mkJob(2, { key: 'Youtube:v1', status: 'completed', finishedAt: 5 })])
+    expect(s.findCompleted('Youtube:v1')?.id).toBe('j2')
+    expect(s.findCompleted('Youtube:v9')).toBeUndefined()
+  })
+
+  it('saves settings patches', async () => {
+    const s = await JobStore.load(dir, 'D:\\V')
+    expect(s.setSettings({ maxConcurrent: 4 }).maxConcurrent).toBe(4)
+    await s.flush()
+    expect((await JobStore.load(dir, 'D:\\V')).settings().maxConcurrent).toBe(4)
+  })
+})
