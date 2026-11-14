@@ -347,6 +347,21 @@ describe('Scheduler failures', () => {
     expect(notes).toEqual([['failed', 'j1']])
   })
 
+  it('a 403 retries once before suggesting an update', async () => {
+    // seen for real: one video got 403 Forbidden, the same video worked minutes earlier
+    const FORBIDDEN = ['ERROR: unable to download video data: HTTP Error 403: Forbidden']
+    await setup([mkJob(1)])
+    sched.tick()
+    runs[0].exit(1, FORBIDDEN)
+    await settle()
+    expect(job('j1')).toMatchObject({ status: 'queued', attempts: 1, retryAt: 25_000, error: { kind: 'outdated' } })
+    clock = 25_000
+    sched.tick()
+    runs[1].exit(1, FORBIDDEN)
+    await settle()
+    expect(job('j1')).toMatchObject({ status: 'failed', attempts: 1, error: { kind: 'outdated' } })
+  })
+
   it('unavailable fails immediately', async () => {
     await setup([mkJob(1)])
     sched.tick()

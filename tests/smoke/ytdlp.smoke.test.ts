@@ -39,6 +39,20 @@ describe('yt-dlp smoke', () => {
     expect(events.some((e) => e.type === 'progress')).toBe(true)
   }, 180_000)
 
+  it('reports the real path for a title with a Windows-illegal character', async () => {
+    // "Default Cube: the Interview" is saved as "Default Cube： the Interview.m4a"
+    const ctx = { tools, ...(await workDir()) }
+    const args = buildDownloadArgs('https://www.youtube.com/shorts/YsKxkP_kGbE', { ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'm4a' }, ctx)
+    let path = ''
+    const r = await runYtDlp(tools.ytdlp, args, (l) => {
+      const e = parseLine(l)
+      if (e?.type === 'file') path = e.path
+    }).done
+    expect(r.exitCode, r.stderrTail.join('\n')).toBe(0)
+    expect(path).toContain('：')
+    expect((await stat(path)).size).toBeGreaterThan(0)
+  }, 180_000)
+
   it('resumes after kill', async () => {
     const ctx = { tools, ...(await workDir()) }
     const args = buildDownloadArgs(BBB, { ...DEFAULT_OPTIONS, maxHeight: 1080, container: 'mp4' }, ctx)

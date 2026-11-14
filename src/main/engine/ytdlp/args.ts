@@ -49,6 +49,8 @@ export function buildDownloadArgs(url: string, o: DownloadOptions, ctx: Download
     '--ffmpeg-location', t.binDir,
     '--js-runtimes', `deno:${t.deno}`,
     '--newline', '--progress', '--color', 'never',
+    // the env vars in process.ts aren't enough for yt-dlp.exe: without this, "：" vanished from printed paths
+    '--encoding', 'utf-8',
     '--progress-template', 'download:@@P %(progress)j',
     '--progress-template', 'postprocess:@@PP %(progress.status)s %(progress.postprocessor)s',
     '--print', 'before_dl:@@FMT %(format_id)s',
@@ -70,6 +72,7 @@ export function buildPreviewArgs(url: string, tools: ToolPaths, choice?: 'video'
     '--ffmpeg-location', tools.binDir,
     '--js-runtimes', `deno:${tools.deno}`,
     '--color', 'never',
+    '--encoding', 'utf-8',
     ...(choice === 'video' ? ['--no-playlist'] : choice === 'playlist' ? ['--yes-playlist'] : []),
     '--', url
   ]

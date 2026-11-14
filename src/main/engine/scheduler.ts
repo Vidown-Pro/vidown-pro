@@ -235,7 +235,10 @@ export class Scheduler {
   }
 
   private fail(job: Job, error: JobError, base: Partial<Job>): void {
-    if (error.kind === 'network' && job.attempts < this.store.settings().autoRetries) {
+    const limit = this.store.settings().autoRetries
+    // YouTube sometimes refuses one request (403) and serves it on the next try, so "outdated" gets one retry
+    const retryable = (error.kind === 'network' && job.attempts < limit) || (error.kind === 'outdated' && job.attempts < Math.min(1, limit))
+    if (retryable) {
       const attempts = job.attempts + 1
       const delay = RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1]
       this.store.update(job.id, { ...base, status: 'queued', attempts, retryAt: this.now() + delay, error })

@@ -34,6 +34,11 @@ describe('buildDownloadArgs base', () => {
     ])
     expect(pairs(a, '--print')).toEqual(['before_dl:@@FMT %(format_id)s', 'after_move:@@FILE %(filepath)s'])
   })
+  it('forces UTF-8 output so non-ASCII filenames print intact', () => {
+    // real bug: without it yt-dlp.exe dropped "：" from "Default Cube： the Interview.m4a"
+    expect(pair(a, '--encoding')).toBe('utf-8')
+    expect(pair(buildPreviewArgs(U, t), '--encoding')).toBe('utf-8')
+  })
   it('retries with exponential sleep', () => {
     expect(pair(a, '--retries')).toBe('10')
     expect(pair(a, '--fragment-retries')).toBe('10')
