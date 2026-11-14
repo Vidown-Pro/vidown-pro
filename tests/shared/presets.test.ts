@@ -26,7 +26,8 @@ describe('presets', () => {
       playlistSubfolder: true,
       theme: 'system',
       notifications: true,
-      numberPlaylistFiles: true
+      numberPlaylistFiles: true,
+      speedLimitKBps: 0
     })
     expect(defaultSettings('D:\\V').presets).toHaveLength(5)
   })

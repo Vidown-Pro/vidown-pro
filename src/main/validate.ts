@@ -40,6 +40,7 @@ const CHECKS: { [K in keyof Settings]-?: (v: unknown) => boolean } = {
   theme: (v) => oneOf(v, ['system', 'light', 'dark'] as const),
   notifications: isBool,
   numberPlaylistFiles: isBool,
+  speedLimitKBps: (v) => isInt(v, 0, 1_000_000),
   presets: (v) => Array.isArray(v) && v.length <= 100 && v.every(isPreset),
   lastOptions: isValidOptions
 }

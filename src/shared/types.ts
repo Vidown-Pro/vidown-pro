@@ -96,6 +96,7 @@ export interface Settings {
   theme: 'system' | 'light' | 'dark'
   notifications: boolean
   numberPlaylistFiles: boolean
+  speedLimitKBps: number // total for all downloads; 0 = unlimited
   presets: Preset[]
   lastOptions?: DownloadOptions
 }

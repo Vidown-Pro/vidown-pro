@@ -10,7 +10,7 @@ import { checkMissingFiles, reconcile } from './recovery'
 import { Scheduler } from './scheduler'
 import { JobStore } from './store/job-store'
 import { prepareTools, toolVersions, updateYtDlp } from './tools'
-import { buildDownloadArgs } from './ytdlp/args'
+import { buildDownloadArgs, perDownloadRate } from './ytdlp/args'
 import { isYtDlpProcess, killTree, runYtDlp } from './ytdlp/process'
 
 export interface EngineDeps {
@@ -70,7 +70,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
           tempDir: job.tempDir,
           formatId: job.formatId,
           forceOverwrite: job.forceOverwrite,
-          outputTemplate: job.outputTemplate
+          outputTemplate: job.outputTemplate,
+          rateLimit: perDownloadRate(store.settings().speedLimitKBps, store.settings().maxConcurrent)
         }),
         onLine
       ),

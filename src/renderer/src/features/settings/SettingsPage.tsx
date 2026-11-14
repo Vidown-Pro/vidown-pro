@@ -111,6 +111,20 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
           <Row title="Simultaneous downloads" hint="More than 2–3 at once can make YouTube ask whether you're a bot.">
             <Segmented label="Simultaneous downloads" value={s.maxConcurrent} onChange={(maxConcurrent) => save({ maxConcurrent })} items={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: String(n) }))} />
           </Row>
+          <Row title="Speed limit" hint="Total for all downloads, shared between them. Applies to downloads that start or resume after a change.">
+            <Select value={String(s.speedLimitKBps)} onValueChange={(v) => save({ speedLimitKBps: Number(v) })}>
+              <SelectTrigger className="h-8 w-32" aria-label="Speed limit">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[0, 256, 512, 1024, 2048, 5120, 10240].map((k) => (
+                  <SelectItem key={k} value={String(k)}>
+                    {k === 0 ? 'Unlimited' : k < 1024 ? `${k} KB/s` : `${k / 1024} MB/s`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Row>
           <Row title="Playlist folders" hint="Save each playlist in its own folder.">
             <Switch checked={s.playlistSubfolder} onCheckedChange={(playlistSubfolder) => save({ playlistSubfolder })} aria-label="Playlist folders" />
           </Row>

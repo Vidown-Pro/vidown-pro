@@ -12,6 +12,7 @@ export interface DownloadCtx {
   formatId?: string
   forceOverwrite?: boolean
   outputTemplate?: string
+  rateLimit?: string // yt-dlp --limit-rate, e.g. "512K"
 }
 
 const WEBM = 'bv*[ext=webm]+ba[ext=webm]/b[ext=webm]'
@@ -67,8 +68,17 @@ export function buildDownloadArgs(url: string, o: DownloadOptions, ctx: Download
     '--no-playlist',
     ...formatArgs(o, ctx.formatId),
     ...(ctx.forceOverwrite ? ['--force-overwrites'] : []),
+    ...(ctx.rateLimit ? ['--limit-rate', ctx.rateLimit] : []),
     '--', url
   ]
+}
+
+/**
+ * yt-dlp limits each download separately, so a total cap is split by the simultaneous-download
+ * limit: the total never exceeds it, at the cost of a lone download using only its share.
+ */
+export function perDownloadRate(totalKBps: number, maxConcurrent: number): string | undefined {
+  return totalKBps > 0 ? `${Math.max(1, Math.floor(totalKBps / maxConcurrent))}K` : undefined
 }
 
 export function buildPreviewArgs(url: string, tools: ToolPaths, choice?: 'video' | 'playlist'): string[] {

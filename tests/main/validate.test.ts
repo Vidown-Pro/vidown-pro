@@ -18,6 +18,9 @@ describe('validateSettingsPatch', () => {
     expect(() => validateSettingsPatch({ maxConcurrent: 0 })).toThrow()
     expect(() => validateSettingsPatch({ maxConcurrent: 2.5 })).toThrow()
     expect(() => validateSettingsPatch({ autoRetries: 11 })).toThrow()
+    expect(() => validateSettingsPatch({ speedLimitKBps: -1 })).toThrow()
+    expect(() => validateSettingsPatch({ speedLimitKBps: 2.5 })).toThrow()
+    expect(validateSettingsPatch({ speedLimitKBps: 1024 })).toEqual({ speedLimitKBps: 1024 })
   })
 
   it('rejects bad enums, empty folders, unknown keys and non-objects', () => {

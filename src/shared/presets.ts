@@ -37,6 +37,7 @@ export function defaultSettings(downloadDir: string): Settings {
     theme: 'system',
     notifications: true,
     numberPlaylistFiles: true,
+    speedLimitKBps: 0,
     presets: BUILT_IN_PRESETS
   }
 }

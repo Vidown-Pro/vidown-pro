@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDownloadArgs, buildPreviewArgs, type DownloadCtx, type ToolPaths } from '../../../../src/main/engine/ytdlp/args'
+import { buildDownloadArgs, buildPreviewArgs, perDownloadRate, type DownloadCtx, type ToolPaths } from '../../../../src/main/engine/ytdlp/args'
 import type { DownloadOptions } from '@shared/types'
 
 const t: ToolPaths = { ytdlp: 'Y', binDir: 'B', deno: 'B\\deno.exe' }
@@ -148,6 +148,19 @@ describe('subtitles', () => {
   it('is ignored for audio and when disabled', () => {
     expect(buildDownloadArgs(U, audio({ subtitles: subs({}) }), ctx)).not.toContain('--write-subs')
     expect(buildDownloadArgs(U, video(), ctx)).not.toContain('--write-subs')
+  })
+})
+
+describe('speed limit (#7)', () => {
+  it('passes the per-download rate to yt-dlp', () => {
+    expect(pair(buildDownloadArgs(U, video(), { ...ctx, rateLimit: '512K' }), '--limit-rate')).toBe('512K')
+    expect(buildDownloadArgs(U, video(), ctx)).not.toContain('--limit-rate')
+  })
+  it('splits the total cap across the simultaneous-download limit so the total never exceeds it', () => {
+    expect(perDownloadRate(1024, 2)).toBe('512K')
+    expect(perDownloadRate(100, 3)).toBe('33K')
+    expect(perDownloadRate(1, 5)).toBe('1K')
+    expect(perDownloadRate(0, 2)).toBeUndefined()
   })
 })
 
