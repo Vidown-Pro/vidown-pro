@@ -45,7 +45,8 @@ for (const { files, url } of sources) {
   try {
     const zip = join(work, 'download.zip')
     writeFileSync(zip, data)
-    execFileSync('tar', ['-xf', zip, '-C', work])
+    // Windows' own bsdtar reads zips; Git Bash's GNU tar would treat "C:" as a remote host
+    execFileSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', work])
     for (const f of files) {
       const found = findFile(work, f)
       if (!found) throw new Error(`${f} not found in ${url}`)
