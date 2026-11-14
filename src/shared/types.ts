@@ -92,6 +92,7 @@ export interface Settings {
   autoRetries: number
   theme: 'system' | 'light' | 'dark'
   notifications: boolean
+  numberPlaylistFiles: boolean
   presets: Preset[]
   lastOptions?: DownloadOptions
 }

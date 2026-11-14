@@ -35,6 +35,7 @@ export function defaultSettings(downloadDir: string): Settings {
     autoRetries: 3,
     theme: 'system',
     notifications: true,
+    numberPlaylistFiles: true,
     presets: BUILT_IN_PRESETS
   }
 }

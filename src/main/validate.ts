@@ -38,6 +38,7 @@ const CHECKS: { [K in keyof Settings]-?: (v: unknown) => boolean } = {
   autoRetries: (v) => isInt(v, 0, 10),
   theme: (v) => oneOf(v, ['system', 'light', 'dark'] as const),
   notifications: isBool,
+  numberPlaylistFiles: isBool,
   presets: (v) => Array.isArray(v) && v.length <= 100 && v.every(isPreset),
   lastOptions: isValidOptions
 }

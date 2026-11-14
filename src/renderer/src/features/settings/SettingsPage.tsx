@@ -114,6 +114,9 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
           <Row title="Playlist folders" hint="Save each playlist in its own folder.">
             <Switch checked={s.playlistSubfolder} onCheckedChange={(playlistSubfolder) => save({ playlistSubfolder })} aria-label="Playlist folders" />
           </Row>
+          <Row title="Number playlist files" hint="Name playlist videos “01 - Title”, so folders keep the playlist's order.">
+            <Switch checked={s.numberPlaylistFiles} onCheckedChange={(numberPlaylistFiles) => save({ numberPlaylistFiles })} aria-label="Number playlist files" />
+          </Row>
           <Row title="Automatic retries" hint="How many times to retry after a network problem.">
             <Select value={String(s.autoRetries)} onValueChange={(v) => save({ autoRetries: Number(v) })}>
               <SelectTrigger className="h-8 w-24" aria-label="Automatic retries">

@@ -12,8 +12,9 @@ export function sanitizeFolderName(name: string): string {
   return RESERVED.test(s) ? `_${s}` : s
 }
 
-const ID_TEMPLATE = '%(title)s [%(id)s].%(ext)s'
-const sameName = (title: string): string => title.trim().toLocaleLowerCase()
+const PLAIN = '%(title)s.%(ext)s'
+/** The file name a job will get (before yt-dlp's own sanitizing), for spotting clashes. */
+const fileName = (template: string, title: string): string => template.replace('%(title)s', title.trim()).toLocaleLowerCase()
 
 export function buildJobs(
   preview: Preview,
@@ -29,7 +30,8 @@ export function buildJobs(
   let duplicates = 0
   const jobs: Job[] = []
 
-  const add = (e: { key: string; url: string; title: string; uploader?: string; durationSec?: number; thumbnail?: string }, outDir: string, groupId?: string): void => {
+  type Entry = { key: string; url: string; title: string; uploader?: string; durationSec?: number; thumbnail?: string }
+  const add = (e: Entry, outDir: string, groupId?: string, prefix = ''): void => {
     if (busy.has(e.key)) {
       duplicates++
       return
@@ -38,14 +40,18 @@ export function buildJobs(
     const id = newId()
     // a different video (or this one at other options) already headed for the same file name:
     // put the video id in the name so neither is mistaken for the other
-    const name = sameName(e.title)
+    const name = fileName(prefix + PLAIN, e.title)
     const clash = [...existing, ...jobs].some(
-      (j) => sameName(j.title) === name && j.outDir.toLowerCase() === outDir.toLowerCase() && (j.key !== e.key || optionsKey(j.options) !== wanted)
+      (j) =>
+        fileName(j.outputTemplate ?? PLAIN, j.title) === name &&
+        j.outDir.toLowerCase() === outDir.toLowerCase() &&
+        (j.key !== e.key || optionsKey(j.options) !== wanted)
     )
+    const template = clash ? `${prefix}%(title)s [%(id)s].%(ext)s` : prefix ? prefix + PLAIN : undefined
     jobs.push({
       id,
       ...(groupId && { groupId }),
-      ...(clash && { outputTemplate: ID_TEMPLATE }),
+      ...(template && { outputTemplate: template }),
       key: e.key,
       url: e.url,
       title: e.title,
@@ -76,6 +82,11 @@ export function buildJobs(
   }
   const outDir = settings.playlistSubfolder ? join(settings.downloadDir, sanitizeFolderName(preview.title)) : settings.downloadDir
   const selected = req.selectedKeys ? new Set(req.selectedKeys) : null
-  for (const e of preview.entries) if (!selected || selected.has(e.key)) add(e, outDir, group.id)
+  // "07 - Title": position in the whole playlist, so folders keep the playlist's order
+  const width = Math.max(2, String(preview.entries.length).length)
+  preview.entries.forEach((e, i) => {
+    if (selected && !selected.has(e.key)) return
+    add(e, outDir, group.id, settings.numberPlaylistFiles ? `${String(i + 1).padStart(width, '0')} - ` : '')
+  })
   return jobs.length ? { jobs, group, duplicates } : { jobs, duplicates }
 }

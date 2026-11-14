@@ -120,8 +120,30 @@ describe('same-title protection (review: Critical #1)', () => {
         { key: 'Youtube:b', url: 'https://www.youtube.com/watch?v=b', title: 'intro ' }
       ]
     }
-    const r = buildJobs(twins, { url: twins.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId)
+    const r = buildJobs(twins, { url: twins.url, options: DEFAULT_OPTIONS }, { ...settings, numberPlaylistFiles: false }, [], 5, newId)
     expect(r.jobs.map((j) => j.outputTemplate)).toEqual([undefined, ID])
+  })
+})
+
+describe('numbered playlist files (#4)', () => {
+  it('numbers by position in the whole playlist, not among the selected', () => {
+    const r = buildJobs(playlist, { url: playlist.url, selectedKeys: ['Youtube:c', 'Youtube:a'], options: DEFAULT_OPTIONS }, settings, [], 5, newId)
+    expect(r.jobs.map((j) => j.outputTemplate)).toEqual(['01 - %(title)s.%(ext)s', '03 - %(title)s.%(ext)s'])
+  })
+  it('pads to the playlist size', () => {
+    const big: PlaylistPreview = { ...playlist, entries: Array.from({ length: 120 }, (_, i) => ({ key: `Youtube:x${i}`, url: `u${i}`, title: `T${i}` })) }
+    const r = buildJobs(big, { url: big.url, selectedKeys: ['Youtube:x6'], options: DEFAULT_OPTIONS }, settings, [], 5, newId)
+    expect(r.jobs[0].outputTemplate).toBe('007 - %(title)s.%(ext)s')
+  })
+  it('leaves names alone when the setting is off, and never numbers single videos', () => {
+    const off = buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, { ...settings, numberPlaylistFiles: false }, [], 5, newId)
+    expect(off.jobs.every((j) => j.outputTemplate === undefined)).toBe(true)
+    expect(buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId).jobs[0].outputTemplate).toBeUndefined()
+  })
+  it('numbered same-title videos need no id: their numbers already differ', () => {
+    const twins: PlaylistPreview = { ...playlist, entries: [{ key: 'Youtube:a', url: 'a', title: 'Intro' }, { key: 'Youtube:b', url: 'b', title: 'Intro' }] }
+    const r = buildJobs(twins, { url: twins.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId)
+    expect(r.jobs.map((j) => j.outputTemplate)).toEqual(['01 - %(title)s.%(ext)s', '02 - %(title)s.%(ext)s'])
   })
 })
 

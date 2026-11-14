@@ -25,7 +25,8 @@ describe('presets', () => {
       autoRetries: 3,
       playlistSubfolder: true,
       theme: 'system',
-      notifications: true
+      notifications: true,
+      numberPlaylistFiles: true
     })
     expect(defaultSettings('D:\\V').presets).toHaveLength(5)
   })
