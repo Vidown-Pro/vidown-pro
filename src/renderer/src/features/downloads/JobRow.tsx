@@ -1,10 +1,12 @@
 import { ArrowDownToLine, ArrowUpToLine, CirclePlay, FolderOpen, MoreHorizontal, Pause, Play, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
+import { useState } from 'react'
 import { toast } from 'sonner'
 import type { Job, JobAction } from '@shared/types'
 import { ProgressBar } from '@/components/ProgressBar'
 import { StatusPill } from '@/components/StatusPill'
 import { Thumbnail } from '@/components/Thumbnail'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatBytes, formatDuration, formatEta, optionsLabel, percent } from '@/lib/format'
@@ -65,6 +67,48 @@ function detail(job: Job): { text: string; tone?: 'error' | 'muted' } {
   }
 }
 
+function ErrorActions({ job }: { job: Job }): React.JSX.Element {
+  const [open, setOpen] = useState(false)
+  const [updating, setUpdating] = useState(false)
+  const update = async (): Promise<void> => {
+    setUpdating(true)
+    try {
+      const r = await window.api.updateYtDlp()
+      if (r.ok) {
+        toast.success(`yt-dlp ${r.version} — retrying`)
+        act(job, 'retry')
+      } else toast.error(r.message)
+    } catch (e) {
+      toast.error(errorMessage(e))
+    } finally {
+      setUpdating(false)
+    }
+  }
+  return (
+    <>
+      {job.error?.kind === 'outdated' && (
+        <Button variant="link" size="xs" className="h-auto shrink-0 p-0" disabled={updating} onClick={update}>
+          {updating ? 'Updating…' : 'Update yt-dlp'}
+        </Button>
+      )}
+      <Button variant="link" size="xs" className="h-auto shrink-0 p-0 text-muted-foreground" onClick={() => setOpen(true)}>
+        Details
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Why it failed</DialogTitle>
+            <DialogDescription>{job.error?.message}</DialogDescription>
+          </DialogHeader>
+          <pre className="selectable max-h-80 overflow-auto rounded-md bg-muted p-3 text-[11px] leading-relaxed whitespace-pre-wrap">
+            {job.error?.details || 'No extra details.'}
+          </pre>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 export function JobRow({ job }: { job: Job }): React.JSX.Element {
   const pct = percent(job.progress)
   const active = ACTIVE.has(job.status)
@@ -96,13 +140,16 @@ export function JobRow({ job }: { job: Job }): React.JSX.Element {
         {job.status !== 'completed' && job.status !== 'cancelled' && (
           <ProgressBar value={job.status === 'starting' && !job.progress ? undefined : (pct ?? (active ? undefined : 0))} tone={tone} label={`${job.title} progress`} />
         )}
-        <p
-          className={cn('truncate text-[12px] tabular-nums', d.tone === 'error' ? 'text-destructive' : 'text-muted-foreground')}
-          title={d.text}
-        >
-          {d.text}
-          {job.restartedFromZero && <span className="text-warning"> · Couldn&apos;t resume — restarted</span>}
-        </p>
+        <div className="flex min-w-0 items-center gap-2">
+          <p
+            className={cn('truncate text-[12px] tabular-nums', d.tone === 'error' ? 'text-destructive' : 'text-muted-foreground')}
+            title={d.text}
+          >
+            {d.text}
+            {job.restartedFromZero && <span className="text-warning"> · Couldn&apos;t resume — restarted</span>}
+          </p>
+          {job.status === 'failed' && job.error && <ErrorActions job={job} />}
+        </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-0.5">

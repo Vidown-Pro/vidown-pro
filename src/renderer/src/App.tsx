@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Loader2, Settings as SettingsIcon } from 'lucide-react'
-import { EmptyState } from '@/components/EmptyState'
+import { Loader2 } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { DownloadsPage } from '@/features/downloads/DownloadsPage'
@@ -9,6 +8,7 @@ import { PreviewSheet, type PreviewRequest } from '@/features/preview/PreviewShe
 import { needsPlaylistChoice } from '@shared/url'
 import { Sidebar, type Page } from '@/features/shell/Sidebar'
 import { StatusBar } from '@/features/shell/StatusBar'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 import { useAppState } from '@/lib/store'
 
 const ACTIVE = new Set(['starting', 'downloading', 'processing', 'pausing'])
@@ -52,7 +52,7 @@ function App(): React.JSX.Element {
             {page === 'downloads' ? (
               <DownloadsPage state={state} onAdd={add} />
             ) : (
-              <EmptyState icon={SettingsIcon} title="Settings" hint="Settings arrive in a later step." />
+              <SettingsPage state={state} />
             )}
           </main>
           <StatusBar state={state} />
