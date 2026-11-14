@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto'
-import { rm, stat } from 'node:fs/promises'
+import { access, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Api } from '@shared/ipc'
 import type { Job, JobStatus, Preview, StatusInfo } from '@shared/types'
 import { validateSettingsPatch } from '../validate'
 import { buildJobs } from './add-jobs'
 import { fetchPreview } from './preview'
+import { checkMissingFiles, reconcile } from './recovery'
 import { Scheduler } from './scheduler'
 import { JobStore } from './store/job-store'
 import { prepareTools, toolVersions, updateYtDlp } from './tools'
 import { buildDownloadArgs } from './ytdlp/args'
-import { runYtDlp } from './ytdlp/process'
+import { isYtDlpProcess, killTree, runYtDlp } from './ytdlp/process'
 
 export interface EngineDeps {
   dataDir: string
@@ -31,12 +32,25 @@ export interface Engine extends Omit<Api, 'chooseFolder'> {
 const ACTIVE: JobStatus[] = ['starting', 'downloading', 'processing', 'pausing']
 const PREVIEW_CACHE = 20
 
+/** Bytes of partial download data in a job's temp folder (0 if it doesn't exist). */
+async function dirBytes(dir: string): Promise<number> {
+  try {
+    const files = await readdir(dir, { withFileTypes: true })
+    const sizes = await Promise.all(files.filter((f) => f.isFile()).map((f) => stat(join(dir, f.name)).then((s) => s.size)))
+    return sizes.reduce((a, b) => a + b, 0)
+  } catch {
+    return 0
+  }
+}
+
 export async function createEngine(deps: EngineDeps): Promise<Engine> {
   const store = await JobStore.load(deps.dataDir, deps.defaultDownloadDir)
-  // Task 11: startup recovery runs here, before anything starts
+  // Recover from a crash / power loss before anything starts.
+  const interrupted = await reconcile(store, { isYtDlpProcess, killTree, dirBytes })
+  if (interrupted) deps.log('info', 'recovered interrupted downloads', { count: interrupted })
   const tools = await prepareTools(deps.bundledBinDir, join(deps.dataDir, 'bin'))
 
-  const status: StatusInfo = { online: deps.isOnline(), tools: {}, interruptedOnStartup: 0 }
+  const status: StatusInfo = { online: deps.isOnline(), tools: {}, interruptedOnStartup: interrupted }
   const statusListeners = new Set<(s: StatusInfo) => void>()
   const emitStatus = (): void => statusListeners.forEach((cb) => cb({ ...status }))
   void toolVersions(tools).then((v) => {
@@ -87,6 +101,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     scheduler.tick()
   }, 3000)
   scheduler.tick()
+  void checkMissingFiles(store, (p) => access(p).then(() => true, () => false))
 
   const previews = new Map<string, Preview>()
   const remember = (url: string, p: Preview): void => {

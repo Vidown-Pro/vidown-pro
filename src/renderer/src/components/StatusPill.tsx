@@ -20,6 +20,7 @@ export function statusLook(job: Job): { label: string; look: Look } {
     case 'interrupted':
       return { label: 'Interrupted', look: 'warning' }
     case 'completed':
+      if (job.fileMissing) return { label: 'File missing', look: 'destructive' }
       return { label: job.alreadyExisted ? 'Already existed' : 'Completed', look: 'success' }
     case 'failed':
       return { label: 'Failed', look: 'destructive' }

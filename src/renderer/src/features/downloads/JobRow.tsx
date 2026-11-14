@@ -51,13 +51,15 @@ function detail(job: Job): { text: string; tone?: 'error' | 'muted' } {
     case 'queued':
       return job.error ? { text: job.error.message, tone: 'muted' } : { text: 'Waiting for a free slot' }
     case 'paused':
-    case 'interrupted':
       return { text: p?.downloaded ? `${bytesLine(job)} downloaded` : 'Not started yet' }
+    case 'interrupted':
+      return { text: job.resumeBytes ? `Can resume from ${formatBytes(job.resumeBytes)}` : 'Will restart from the beginning' }
     case 'failed':
       return { text: job.error?.message ?? 'Download failed.', tone: 'error' }
     case 'cancelled':
       return { text: 'Cancelled' }
     case 'completed':
+      if (job.fileMissing) return { text: 'The file was moved or deleted', tone: 'error' }
       return { text: job.filePath ? `Saved as ${job.filePath.split(/[\\/]/).pop()}` : '' }
   }
 }
@@ -118,7 +120,7 @@ export function JobRow({ job }: { job: Job }): React.JSX.Element {
             <RotateCcw />
           </IconAction>
         )}
-        {job.status === 'completed' && (
+        {job.status === 'completed' && !job.fileMissing && (
           <>
             <IconAction label="Open" onClick={() => act(job, 'open')}>
               <CirclePlay />
