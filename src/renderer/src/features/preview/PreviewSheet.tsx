@@ -70,7 +70,7 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
     setBusy(true)
     try {
       const selectedKeys = preview.kind === 'playlist' ? preview.entries.filter((e) => selected.has(e.key)).map((e) => e.key) : undefined
-      const r = await window.api.addJobs({ url: request.url, options, selectedKeys })
+      const r = await window.api.addJobs({ url: request.url, choice: request.choice, options, selectedKeys })
       void saveSettings({ lastOptions: options })
       if (r.added) toast.success(t('preview.added', { count: r.added }))
       if (r.duplicates) toast.info(t('preview.duplicate', { count: r.duplicates }))

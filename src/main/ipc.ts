@@ -7,7 +7,7 @@ import { isValidOptions } from './validate'
 
 const JOB_ACTIONS: JobAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove', 'replace', 'open', 'showInFolder', 'moveTop', 'moveBottom']
 const GROUP_ACTIONS: GroupAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove']
-const BULK_ACTIONS: BulkAction[] = ['pauseAll', 'resumeAll', 'retryFailed']
+const BULK_ACTIONS: BulkAction[] = ['pauseAll', 'resumeAll', 'retryFailed', 'resumeInterrupted', 'keepInterrupted']
 const WINDOW_ACTIONS: WindowAction[] = ['toggleMini', 'closeMini', 'showMain']
 
 function check(ok: boolean, what: string): void {
@@ -32,6 +32,7 @@ export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | nul
     const r = req as Record<string, unknown> | null
     check(!!r && typeof r === 'object', 'request')
     check(isHttpUrl(r!.url), 'link')
+    check(r!.choice === undefined || r!.choice === 'video' || r!.choice === 'playlist', 'choice')
     check(
       r!.selectedKeys === undefined ||
         (Array.isArray(r!.selectedKeys) && r!.selectedKeys.length <= 10_000 && r!.selectedKeys.every((k) => typeof k === 'string')),

@@ -88,6 +88,17 @@ describe('buildJobs', () => {
     expect(r.jobs.map((j) => j.key)).toEqual(['Youtube:c'])
   })
 
+  it('a paused or interrupted copy counts as a duplicate too', () => {
+    // review minor #2: re-adding a playlist while some items were paused created second jobs
+    const existing = [
+      mkJob(1, { key: 'Youtube:a', status: 'paused', options: DEFAULT_OPTIONS }),
+      mkJob(2, { key: 'Youtube:b', status: 'interrupted', options: DEFAULT_OPTIONS })
+    ]
+    const r = buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, settings, existing, 5, newId)
+    expect(r.duplicates).toBe(2)
+    expect(r.jobs.map((j) => j.key)).toEqual(['Youtube:c'])
+  })
+
   it('does not count the same video with different options as a duplicate', () => {
     const existing = [mkJob(1, { key: 'Youtube:v1', status: 'queued', options: DEFAULT_OPTIONS })]
     const mp3 = { ...DEFAULT_OPTIONS, mode: 'audio' as const }

@@ -37,7 +37,8 @@ function formatArgs(o: DownloadOptions, formatId?: string): string[] {
     if (s.enabled) {
       args.push('--write-subs')
       if (s.includeAuto) args.push('--write-auto-subs')
-      args.push('--sub-langs', s.langs.join(','), '--convert-subs', 'srt')
+      // WebM can only hold WebVTT subtitles
+      args.push('--sub-langs', s.langs.join(','), '--convert-subs', o.container === 'webm' && s.embed ? 'vtt' : 'srt')
       if (s.embed) args.push('--embed-subs')
     }
   }

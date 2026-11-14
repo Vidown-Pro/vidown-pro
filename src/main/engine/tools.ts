@@ -50,7 +50,15 @@ export async function toolVersions(t: ToolPaths): Promise<ToolVersions> {
   return { ytdlp, ffmpeg: ffmpeg?.split(' ')[2], deno: deno?.split(' ')[1] }
 }
 
-export async function updateYtDlp(t: ToolPaths): Promise<UpdateResult> {
+let updating: Promise<UpdateResult> | undefined
+
+/** A click while an update is running joins it: two `yt-dlp -U` runs would fight over the same exe. */
+export function updateYtDlp(t: ToolPaths): Promise<UpdateResult> {
+  updating ??= runUpdate(t).finally(() => (updating = undefined))
+  return updating
+}
+
+async function runUpdate(t: ToolPaths): Promise<UpdateResult> {
   const r = await run(t.ytdlp, ['-U'], 300_000)
   if (r.code !== 0) {
     const lines = (r.stderr || r.stdout).split(/\r?\n/).filter((l) => l.trim())

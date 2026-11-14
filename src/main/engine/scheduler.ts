@@ -16,7 +16,8 @@ export interface SchedulerDeps {
 
 export const RETRY_DELAYS_MS = [15_000, 60_000, 240_000]
 const ACTIVE: JobStatus[] = ['starting', 'downloading', 'processing', 'pausing']
-const RESUMABLE: JobStatus[] = ['paused', 'interrupted', 'failed', 'cancelled']
+const PAUSED: JobStatus[] = ['paused', 'interrupted']
+const RETRYABLE: JobStatus[] = ['paused', 'interrupted', 'failed', 'cancelled']
 const TERMINAL: JobStatus[] = ['completed', 'failed', 'cancelled']
 
 type Intent = 'pause' | 'cancel' | 'shutdown'
@@ -34,6 +35,7 @@ export class Scheduler {
   private runs = new Map<string, RunState>()
   private intents = new Map<string, Intent>()
   private stopped = false
+  private held = false
 
   constructor(private deps: SchedulerDeps) {}
 
@@ -49,7 +51,7 @@ export class Scheduler {
   }
 
   tick(): void {
-    if (this.stopped || !this.deps.isOnline()) return
+    if (this.stopped || this.held || !this.deps.isOnline()) return
     let free = this.store.settings().maxConcurrent - this.activeCount()
     const now = this.now()
     const ready = this.store
@@ -77,11 +79,41 @@ export class Scheduler {
   }
 
   resume(id: string): void {
-    this.requeue(id, {})
+    this.requeue(id, {}, PAUSED)
+    this.release()
   }
 
   retry(id: string): void {
-    this.requeue(id, { attempts: 0 })
+    this.requeue(id, { attempts: 0 }, RETRYABLE)
+    this.release()
+  }
+
+  /**
+   * After a crash nothing starts until the user answers the "interrupted" banner (or acts on any
+   * download), so queued downloads don't take the slots of the ones that were running.
+   */
+  hold(): void {
+    this.held = true
+  }
+
+  release(): void {
+    this.held = false
+    this.tick()
+  }
+
+  /** Banner "Resume all": the interrupted downloads go back first, ahead of everything waiting. */
+  resumeInterrupted(): void {
+    const jobs = this.store.jobs()
+    const interrupted = jobs.filter((j) => j.status === 'interrupted').sort((a, b) => a.queueOrder - b.queueOrder)
+    const first = Math.min(...jobs.map((j) => j.queueOrder)) - interrupted.length
+    interrupted.forEach((j, i) => this.requeue(j.id, { queueOrder: first + i }, PAUSED))
+    this.release()
+  }
+
+  /** Banner dismissed: they become ordinary paused downloads, so the banner doesn't come back. */
+  keepInterrupted(): void {
+    for (const j of this.store.jobs()) if (j.status === 'interrupted') this.store.update(j.id, { status: 'paused' })
+    this.release()
   }
 
   async cancel(id: string): Promise<void> {
@@ -117,7 +149,7 @@ export class Scheduler {
   replace(id: string): void {
     if (this.store.get(id)?.status !== 'completed') return
     this.store.update(id, { status: 'queued', forceOverwrite: true, alreadyExisted: false, error: undefined })
-    this.tick()
+    this.release()
   }
 
   move(id: string, to: 'top' | 'bottom'): void {
@@ -126,20 +158,28 @@ export class Scheduler {
     this.tick()
   }
 
-  async shutdown(): Promise<void> {
+  /** Stops every download; gives up waiting after `timeoutMs` so a stuck process can't block quitting. */
+  async shutdown(timeoutMs = 10_000): Promise<void> {
     this.stopped = true
     const active = [...this.runs.entries()]
     for (const [id] of active) this.intents.set(id, 'shutdown')
-    await Promise.all(active.map(([, run]) => run.handle.kill()))
-    await Promise.all(active.map(([, run]) => run.finished))
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const gaveUp = new Promise<void>((r) => (timer = setTimeout(r, timeoutMs)))
+    const stopped = Promise.all(
+      active.map(async ([, run]) => {
+        await run.handle.kill()
+        await run.finished
+      })
+    )
+    await Promise.race([stopped, gaveUp])
+    clearTimeout(timer)
     await this.store.flush()
   }
 
-  private requeue(id: string, extra: Partial<Job>): void {
+  private requeue(id: string, extra: Partial<Job>, allowed: JobStatus[]): void {
     const job = this.store.get(id)
-    if (!job || !RESUMABLE.includes(job.status)) return
+    if (!job || !allowed.includes(job.status)) return
     this.store.update(id, { status: 'queued', error: undefined, retryAt: undefined, restartedFromZero: false, ...extra })
-    this.tick()
   }
 
   /** false when the process could not be started (the job is failed instead) */
@@ -260,9 +300,13 @@ export class Scheduler {
       error: undefined
     })
     await this.deps.removeDir(job.tempDir)
-    if (!job.groupId) this.deps.notify('completed', done)
-    else if (this.store.jobs().every((j) => j.groupId !== job.groupId || TERMINAL.includes(j.status)))
-      this.deps.notify('playlistCompleted', done)
+    this.notifyDone(done)
+  }
+
+  /** A single video notifies on its own; a playlist once, when its last video is done (failed or not). */
+  private notifyDone(job: Job): void {
+    if (!job.groupId) this.deps.notify(job.status === 'completed' ? 'completed' : 'failed', job)
+    else if (this.store.jobs().every((j) => j.groupId !== job.groupId || TERMINAL.includes(j.status))) this.deps.notify('playlistCompleted', job)
   }
 
   private fail(job: Job, error: JobError, base: Partial<Job>): void {
@@ -275,6 +319,6 @@ export class Scheduler {
       this.store.update(job.id, { ...base, status: 'queued', attempts, retryAt: this.now() + delay, error })
       return
     }
-    this.deps.notify('failed', this.store.update(job.id, { ...base, status: 'failed', error }))
+    this.notifyDone(this.store.update(job.id, { ...base, status: 'failed', error }))
   }
 }

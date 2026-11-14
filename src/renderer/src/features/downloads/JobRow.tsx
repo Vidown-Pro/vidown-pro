@@ -1,5 +1,5 @@
 import { ArrowDownToLine, ArrowUpToLine, CirclePlay, FolderOpen, MoreHorizontal, Pause, Play, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Job, JobAction } from '@shared/types'
@@ -115,7 +115,8 @@ function ErrorActions({ job }: { job: Job }): React.JSX.Element {
   )
 }
 
-export function JobRow({ job }: { job: Job }): React.JSX.Element {
+// memo: progress updates arrive every 250 ms and only the changed job is a new object
+export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Element {
   const { t } = useTranslation()
   const pct = percent(job.progress)
   const active = ACTIVE.has(job.status)
@@ -218,4 +219,4 @@ export function JobRow({ job }: { job: Job }): React.JSX.Element {
       </div>
     </li>
   )
-}
+})

@@ -137,6 +137,11 @@ describe('subtitles', () => {
     expect(a).toContain('--embed-subs')
     expect(a).not.toContain('--write-auto-subs')
   })
+  it('WebM embeds vtt subtitles (it cannot hold srt)', () => {
+    // review minor #1: WebM + embed left a separate .srt file next to the video
+    expect(pair(buildDownloadArgs(U, video({ container: 'webm', subtitles: subs({}) }), ctx), '--convert-subs')).toBe('vtt')
+    expect(pair(buildDownloadArgs(U, video({ container: 'webm', subtitles: subs({ embed: false }) }), ctx), '--convert-subs')).toBe('srt')
+  })
   it('adds auto subs when asked', () => {
     expect(buildDownloadArgs(U, video({ subtitles: subs({ includeAuto: true }) }), ctx)).toContain('--write-auto-subs')
   })

@@ -141,6 +141,8 @@ export type Preview = VideoPreview | PlaylistPreview
 export type PreviewResult = { ok: true; preview: Preview } | { ok: false; error: JobError }
 export interface AddRequest {
   url: string
+  /** the choice the preview was fetched with */
+  choice?: 'video' | 'playlist'
   selectedKeys?: string[]
   options: DownloadOptions
 }
@@ -160,7 +162,8 @@ export type JobAction =
   | 'moveTop'
   | 'moveBottom'
 export type GroupAction = 'pause' | 'resume' | 'retry' | 'cancel' | 'remove'
-export type BulkAction = 'pauseAll' | 'resumeAll' | 'retryFailed'
+/** resumeInterrupted / keepInterrupted answer the after-a-crash banner */
+export type BulkAction = 'pauseAll' | 'resumeAll' | 'retryFailed' | 'resumeInterrupted' | 'keepInterrupted'
 export interface ToolVersions {
   ytdlp?: string
   ffmpeg?: string

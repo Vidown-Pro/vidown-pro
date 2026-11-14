@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { compareVersions } from '../../../src/main/engine/tools'
+import { compareVersions, updateYtDlp } from '../../../src/main/engine/tools'
+
+describe('updateYtDlp', () => {
+  it('a second click while an update runs joins it instead of starting another', async () => {
+    // review minor #8: two `yt-dlp -U` runs at once fight over the same exe
+    const t = { ytdlp: 'Z:\\missing\\yt-dlp.exe', binDir: 'Z:\\missing', deno: 'Z:\\missing\\deno.exe' }
+    const a = updateYtDlp(t)
+    expect(updateYtDlp(t)).toBe(a)
+    await a
+    expect(updateYtDlp(t)).not.toBe(a)
+  })
+})
 
 describe('compareVersions', () => {
   it('compares yt-dlp date versions numerically', () => {

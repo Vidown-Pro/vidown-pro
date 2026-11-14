@@ -33,6 +33,10 @@ describe('classifyError', () => {
     expect(kind('ERROR: [download] Got error: [WinError 10054] An existing connection was forcibly closed')).toBe('network')
   })
 
+  it('treats "too many requests" (HTTP 429) as a network problem, so it retries later', () => {
+    expect(kind('ERROR: unable to download video data: HTTP Error 429: Too Many Requests')).toBe('network')
+  })
+
   it('detects a full disk', () => {
     const e = classifyError(['ERROR: unable to write data: [Errno 28] No space left on device'])
     expect(e.kind).toBe('disk')

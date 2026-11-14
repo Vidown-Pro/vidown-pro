@@ -125,6 +125,10 @@ function createWindow(): BrowserWindow {
   })
 
   w.on('ready-to-show', () => w.show())
+  // nothing may touch a destroyed window (notifications check focus, dialogs use it as parent)
+  w.on('closed', () => {
+    if (win === w) win = null
+  })
   guard(w)
 
   w.on('close', (e) => {
@@ -168,10 +172,11 @@ app.whenReady().then(async () => {
       bundledBinDir: bundledBinDir(),
       defaultDownloadDir: app.getPath('videos'),
       isOnline: () => net.isOnline(),
-      notify: (kind, subject, error) => {
+      notify: (kind, subject, error, failed) => {
         if (win?.isFocused() || !Notification.isSupported()) return
         const s = text()
-        const n = new Notification({ title: s[kind], body: kind === 'failed' && error ? `${subject} — ${s.error(error)}` : subject })
+        const detail = kind === 'failed' && error ? s.error(error) : failed ? s.playlistFailed(failed) : ''
+        const n = new Notification({ title: s[kind], body: detail ? `${subject} — ${detail}` : subject })
         n.on('click', showMain)
         n.show()
       },

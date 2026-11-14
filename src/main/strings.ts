@@ -43,6 +43,7 @@ const en = {
   completed: 'Download complete',
   failed: 'Download failed',
   playlistCompleted: 'Playlist complete',
+  playlistFailed: (n: number) => `${n} failed`,
   startFailed: 'The app could not start:',
   errors: {
     network: 'Network problem — retrying automatically.',
@@ -72,6 +73,7 @@ const ar: typeof en = {
   completed: 'اكتمل التنزيل',
   failed: 'فشل التنزيل',
   playlistCompleted: 'اكتملت قائمة التشغيل',
+  playlistFailed: (n) => `التنزيلات الفاشلة: ${n}`,
   startFailed: 'تعذّر تشغيل التطبيق:',
   errors: {
     network: 'مشكلة في الشبكة — ستتم إعادة المحاولة تلقائيًا.',

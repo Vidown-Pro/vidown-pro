@@ -1,7 +1,7 @@
 import { mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { JobStore } from '../../../src/main/engine/store/job-store'
 import { Scheduler } from '../../../src/main/engine/scheduler'
 import type { RunHandle, RunResult } from '../../../src/main/engine/ytdlp/process'
@@ -249,6 +249,19 @@ describe('Scheduler completion', () => {
     await settle()
     expect(notes).toEqual([['playlistCompleted', 'j2']])
   })
+
+  it('a playlist whose last video fails still says complete, with no note per failed video', async () => {
+    // review minor #9
+    await setup([mkJob(1, { groupId: 'g' }), mkJob(2, { groupId: 'g' })])
+    sched.tick()
+    files.set('A', { size: 1, mtimeMs: clock })
+    runs[0].out('@@FILE A')
+    runs[0].exit(0)
+    await settle()
+    runs[1].exit(1, ['ERROR: [youtube] v2: This video is unavailable'])
+    await settle()
+    expect(notes).toEqual([['playlistCompleted', 'j2']])
+  })
 })
 
 describe('Scheduler pause / resume / cancel', () => {
@@ -365,6 +378,66 @@ describe('Scheduler pause / resume / cancel', () => {
     expect(runs.every((r) => r.kills === 1)).toBe(true)
     sched.tick()
     expect(runs).toHaveLength(2)
+  })
+
+  it('shutdown gives up waiting on a process that will not die, and still saves', async () => {
+    // review minor #7: a hung kill kept the app from ever quitting
+    await setup([mkJob(1)])
+    sched.tick()
+    ;(sched as unknown as { runs: Map<string, { handle: { kill: () => Promise<void> } }> }).runs.get('j1')!.handle.kill = async () => {}
+    const flushed = vi.spyOn(store, 'flush')
+    await sched.shutdown(20)
+    expect(flushed).toHaveBeenCalled()
+  })
+
+  it('resume only applies to paused or interrupted downloads', async () => {
+    await setup([mkJob(1, { status: 'failed' }), mkJob(2, { status: 'cancelled' })])
+    sched.resume('j1')
+    sched.resume('j2')
+    expect(runs).toHaveLength(0)
+  })
+})
+
+describe('Scheduler after a crash', () => {
+  // review minor #3: queued downloads used to start before the interrupted ones were resumed,
+  // and the banner's "Resume all" also resumed downloads paused on purpose
+  const crashed = (): Job[] => [
+    mkJob(1, { status: 'interrupted', queueOrder: 5 }),
+    mkJob(2, { queueOrder: 1 }),
+    mkJob(3, { status: 'paused', queueOrder: 2 }),
+    mkJob(4, { status: 'interrupted', queueOrder: 7 })
+  ]
+
+  it('holds the queue until the interrupted downloads are dealt with', async () => {
+    await setup(crashed())
+    sched.hold()
+    sched.tick()
+    expect(runs).toHaveLength(0)
+  })
+
+  it('resuming them puts them first and leaves paused ones alone', async () => {
+    await setup(crashed())
+    sched.hold()
+    sched.resumeInterrupted()
+    expect(runs.map((r) => r.job.id)).toEqual(['j1', 'j4'])
+    expect(job('j3').status).toBe('paused')
+    expect(job('j2').queueOrder).toBeGreaterThan(job('j4').queueOrder)
+  })
+
+  it('keeping them paused lets the queue run and stops the banner coming back', async () => {
+    await setup(crashed())
+    sched.hold()
+    sched.keepInterrupted()
+    expect(job('j1').status).toBe('paused')
+    expect(job('j4').status).toBe('paused')
+    expect(runs.map((r) => r.job.id)).toEqual(['j2'])
+  })
+
+  it('resuming any single download releases the hold', async () => {
+    await setup(crashed())
+    sched.hold()
+    sched.resume('j3')
+    expect(runs.map((r) => r.job.id)).toEqual(['j2', 'j3'])
   })
 })
 

@@ -4,7 +4,8 @@ import type { AddRequest, Group, Job, JobStatus, PlaylistPreview, Preview, Setti
 
 const ILLEGAL = /[<>:"/\\|?*\x00-\x1f]/g // eslint-disable-line no-control-regex
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i
-const BUSY: JobStatus[] = ['queued', 'starting', 'downloading', 'processing', 'pausing']
+// already in the list and not finished: adding it again would make a second copy
+const BUSY: JobStatus[] = ['queued', 'starting', 'downloading', 'processing', 'pausing', 'paused', 'interrupted']
 
 export function sanitizeFolderName(name: string): string {
   const s = name.replace(ILLEGAL, '_').slice(0, 120).replace(/[. ]+$/, '')

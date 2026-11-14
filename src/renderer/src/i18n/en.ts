@@ -54,7 +54,8 @@ export const en = {
     interrupted_one: '{{count}} download was interrupted last time. Partial files were kept.',
     interrupted_other: '{{count}} downloads were interrupted last time. Partial files were kept.',
     resumeAll: 'Resume all',
-    dismiss: 'Dismiss'
+    dismiss: 'Keep paused',
+    queueWaits: 'Other downloads wait until you choose.'
   },
   pill: {
     waitingRetry: 'Waiting to retry',

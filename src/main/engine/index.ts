@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { access, readdir, rm, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { Api } from '@shared/ipc'
 import type { Job, JobError, JobStatus, Preview, Settings, StatusInfo } from '@shared/types'
 import { validateSettingsPatch } from '../validate'
 import { needsPlaylistChoice } from '@shared/url'
 import { buildJobs, newPlaylistKeys } from './add-jobs'
+import { ensureHiddenDir } from './hidden-dir'
 import { fetchPreview } from './preview'
 import { checkMissingFiles, reconcile } from './recovery'
 import { Scheduler } from './scheduler'
@@ -19,8 +20,8 @@ export interface EngineDeps {
   bundledBinDir: string
   defaultDownloadDir: string
   isOnline(): boolean
-  /** subject = video or playlist title; the main process words it in the UI language */
-  notify(kind: 'completed' | 'failed' | 'playlistCompleted', subject: string, error?: JobError): void
+  /** subject = video or playlist title; the main process words it in the UI language. failed = a playlist's failed videos */
+  notify(kind: 'completed' | 'failed' | 'playlistCompleted', subject: string, error?: JobError, failed?: number): void
   log(level: 'info' | 'warn' | 'error', msg: string, data?: unknown): void
 }
 export interface Engine extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'windowAction'> {
@@ -66,8 +67,9 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
   const groupTitle = (job: Job): string => store.groups().find((g) => g.id === job.groupId)?.title ?? job.title
   const scheduler = new Scheduler({
     store,
-    start: (job, onLine) =>
-      runYtDlp(
+    start: (job, onLine) => {
+      void ensureHiddenDir(dirname(job.tempDir))
+      return runYtDlp(
         tools.ytdlp,
         buildDownloadArgs(job.url, job.options, {
           tools,
@@ -79,7 +81,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
           rateLimit: perDownloadRate(store.settings().speedLimitKBps, store.settings().maxConcurrent)
         }),
         onLine
-      ),
+      )
+    },
     isOnline: () => status.online,
     statFile: async (p) => {
       try {
@@ -93,7 +96,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     notify: (kind, job) => {
       if (kind === 'failed') deps.log('warn', 'job failed', { id: job.id, url: job.url, error: job.error })
       if (!store.settings().notifications) return
-      deps.notify(kind, kind === 'playlistCompleted' ? groupTitle(job) : job.title, job.error)
+      if (kind !== 'playlistCompleted') return deps.notify(kind, job.title, job.error)
+      deps.notify(kind, groupTitle(job), undefined, store.jobs().filter((j) => j.groupId === job.groupId && j.status === 'failed').length)
     }
   })
 
@@ -105,13 +109,18 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     emitStatus()
     scheduler.tick()
   }, 3000)
+  // after a crash, wait for the user's answer to the banner before starting anything
+  if (interrupted) scheduler.hold()
   scheduler.tick()
   void checkMissingFiles(store, (p) => access(p).then(() => true, () => false))
 
+  // keyed by link + video/playlist choice: a slow playlist preview finishing late must not replace
+  // the single-video preview the user is looking at
   const previews = new Map<string, Preview>()
-  const remember = (url: string, p: Preview): void => {
-    previews.delete(url)
-    previews.set(url, p)
+  const cacheKey = (url: string, choice?: string): string => `${choice ?? ''} ${url}`
+  const remember = (key: string, p: Preview): void => {
+    previews.delete(key)
+    previews.set(key, p)
     if (previews.size > PREVIEW_CACHE) previews.delete(previews.keys().next().value!)
   }
   const downloadedAt = (key: string): number | undefined => store.findCompleted(key)?.finishedAt
@@ -138,16 +147,16 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
         p.kind === 'video'
           ? { ...p, downloadedAt: downloadedAt(p.key) }
           : { ...p, entries: p.entries.map((e) => ({ ...e, downloadedAt: downloadedAt(e.key) })) }
-      remember(url, marked)
+      remember(cacheKey(url, choice), marked)
       return { ok: true, preview: marked }
     },
 
     async addJobs(req) {
-      const preview = previews.get(req.url)
+      const preview = previews.get(cacheKey(req.url, req.choice))
       if (!preview) throw new Error('Preview expired — paste the link again.')
       const { jobs, group, duplicates } = buildJobs(preview, req, store.settings(), store.jobs(), Date.now(), randomUUID)
       if (jobs.length) store.add(jobs, group)
-      scheduler.tick()
+      scheduler.release()
       return { added: jobs.length, duplicates }
     },
 
@@ -178,7 +187,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       const { options, outDir } = groupJobs[0]
       const { jobs } = buildJobs(r.preview, { url: group.url, selectedKeys, options }, store.settings(), store.jobs(), Date.now(), randomUUID, { groupId: id, outDir })
       if (jobs.length) store.add(jobs)
-      scheduler.tick()
+      scheduler.release()
       return { added: jobs.length }
     },
 
@@ -189,7 +198,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       else
         for (const j of jobs) {
           if (a === 'resume') scheduler.resume(j.id)
-          else if (a === 'retry') scheduler.retry(j.id)
+          else if (a === 'retry' && j.status === 'failed') scheduler.retry(j.id)
           else if (a === 'remove' && !ACTIVE.includes(j.status)) await removeJob(j)
         }
       if (a === 'remove' && !store.jobs().some((j) => j.groupId === id)) store.removeGroup(id)
@@ -200,6 +209,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
         await scheduler.pauseMany(store.jobs().filter((j) => j.status === 'queued' || ACTIVE.includes(j.status)).map((j) => j.id))
         return
       }
+      if (a === 'resumeInterrupted') return scheduler.resumeInterrupted()
+      if (a === 'keepInterrupted') return scheduler.keepInterrupted()
       for (const j of store.jobs()) {
         if (a === 'resumeAll' && (j.status === 'paused' || j.status === 'interrupted')) scheduler.resume(j.id)
         else if (a === 'retryFailed' && j.status === 'failed') scheduler.retry(j.id)

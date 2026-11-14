@@ -58,7 +58,8 @@ export const ar = {
     interrupted_many: 'توقف {{count}} تنزيلًا في المرة السابقة. تم الاحتفاظ بالملفات الجزئية.',
     interrupted_other: 'توقف {{count}} تنزيل في المرة السابقة. تم الاحتفاظ بالملفات الجزئية.',
     resumeAll: 'استئناف الكل',
-    dismiss: 'إغلاق'
+    dismiss: 'إبقاؤها متوقفة',
+    queueWaits: 'التنزيلات الأخرى تنتظر اختيارك.'
   },
   pill: {
     waitingRetry: 'بانتظار إعادة المحاولة',

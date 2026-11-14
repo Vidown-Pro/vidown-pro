@@ -12,7 +12,7 @@ const RULES: [ErrorKind, RegExp, string][] = [
   ['outdated', /HTTP Error 403|nsig extraction failed|Signature extraction failed|Unable to extract/i, 'YouTube may have changed — update yt-dlp in Settings.'],
   [
     'network',
-    /timed out|getaddrinfo|Connection (reset|aborted|refused)|forcibly closed|Network is unreachable|HTTP Error 5\d\d|IncompleteRead|Unable to download webpage|WinError 100\d\d/i,
+    /timed out|getaddrinfo|Connection (reset|aborted|refused)|forcibly closed|Network is unreachable|HTTP Error (429|5\d\d)|Too Many Requests|IncompleteRead|Unable to download webpage|WinError 100\d\d/i,
     'Network problem — retrying automatically.'
   ]
 ]
