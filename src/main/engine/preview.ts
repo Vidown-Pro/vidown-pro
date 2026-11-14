@@ -1,4 +1,4 @@
-import type { HeightOption, Preview, PreviewResult } from '@shared/types'
+import type { HeightOption, PlaylistEntry, Preview, PreviewResult } from '@shared/types'
 import { buildPreviewArgs, type ToolPaths } from './ytdlp/args'
 import { classifyError } from './ytdlp/errors'
 import { runYtDlp } from './ytdlp/process'
@@ -41,21 +41,34 @@ function heightsOf(formats: any[]): { heights: HeightOption[]; audioSizes: { m4a
   return { heights, audioSizes: { ...(m4a !== undefined && { m4a }), ...(opus !== undefined && { opus }) } }
 }
 
+/** Single-video entries only. A bare channel URL returns one nested playlist per tab (Videos, Live, Shorts). */
+function videoEntries(entries: any[] | undefined): any[] {
+  const out: any[] = []
+  for (const e of entries ?? []) {
+    if (!e) continue
+    if (e._type === 'playlist' || Array.isArray(e.entries)) out.push(...videoEntries(e.entries))
+    else if (e.id && (e.url || e.webpage_url)) out.push(e)
+  }
+  return out
+}
+
 export function mapPreview(json: any, url: string): Preview {
   if (json._type === 'playlist') {
+    const seen = new Set<string>()
+    const entries: PlaylistEntry[] = []
+    for (const e of videoEntries(json.entries)) {
+      const key = `${e.ie_key ?? json.extractor_key}:${e.id}`
+      if (seen.has(key)) continue // the same video can appear in two tabs
+      seen.add(key)
+      entries.push({ key, url: e.url ?? e.webpage_url, title: e.title ?? '[Unavailable video]', durationSec: num(e.duration), thumbnail: bestThumb(e.thumbnails) })
+    }
     return {
       kind: 'playlist',
       url,
       title: json.title ?? 'Playlist',
       uploader: json.uploader ?? json.channel ?? undefined,
       thumbnail: json.thumbnails?.at(-1)?.url,
-      entries: (json.entries ?? []).filter(Boolean).map((e: any) => ({
-        key: `${e.ie_key ?? json.extractor_key}:${e.id}`,
-        url: e.url ?? e.webpage_url,
-        title: e.title ?? '[Unavailable video]',
-        durationSec: num(e.duration),
-        thumbnail: bestThumb(e.thumbnails)
-      }))
+      entries
     }
   }
   const d = typeof json.upload_date === 'string' && /^\d{8}$/.test(json.upload_date) ? json.upload_date : undefined

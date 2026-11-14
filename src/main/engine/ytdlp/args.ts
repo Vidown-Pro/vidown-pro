@@ -11,6 +11,7 @@ export interface DownloadCtx {
   tempDir: string
   formatId?: string
   forceOverwrite?: boolean
+  outputTemplate?: string
 }
 
 const WEBM = 'bv*[ext=webm]+ba[ext=webm]/b[ext=webm]'
@@ -56,7 +57,7 @@ export function buildDownloadArgs(url: string, o: DownloadOptions, ctx: Download
     '--print', 'before_dl:@@FMT %(format_id)s',
     '--print', 'after_move:@@FILE %(filepath)s',
     '-P', ctx.outDir, '-P', `temp:${ctx.tempDir}`,
-    '-o', '%(title)s.%(ext)s', '--windows-filenames',
+    '-o', ctx.outputTemplate ?? '%(title)s.%(ext)s', '--windows-filenames',
     '--retries', '10', '--fragment-retries', '10',
     '--retry-sleep', 'exp=1:30', '--retry-sleep', 'fragment:exp=1:30',
     '--no-playlist',

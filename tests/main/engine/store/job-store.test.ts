@@ -31,6 +31,18 @@ describe('JobStore', () => {
     expect(again.get('j1')?.status).toBe('paused')
   })
 
+  it('a burst of status changes in one tick is saved once', async () => {
+    // review finding: "Pause all" on 1,218 jobs queued 1,218 full-file snapshots
+    vi.useRealTimers()
+    const s = await JobStore.load(dir, 'D:\\V')
+    s.add(Array.from({ length: 1000 }, (_, i) => mkJob(i)))
+    for (let i = 0; i < 1000; i++) s.update(`j${i}`, { status: 'paused' })
+    await s.flush()
+    const { readdir } = await import('node:fs/promises')
+    expect(await readdir(dir)).not.toContain('jobs.json.bak') // a second write would have created it
+    expect((await readJobs()).every((j) => j.status === 'paused')).toBe(true)
+  })
+
   it('throttles progress saves', async () => {
     const s = await JobStore.load(dir, 'D:\\V')
     s.add([mkJob(1)])

@@ -95,6 +95,36 @@ describe('buildJobs', () => {
   })
 })
 
+describe('same-title protection (review: Critical #1)', () => {
+  const ID = '%(title)s [%(id)s].%(ext)s'
+  it('adds the video id when a different video with the same title goes to the same folder', () => {
+    const existing = [mkJob(1, { key: 'Youtube:other', title: 'Me at the zoo', status: 'completed', outDir: 'D:\\V' })]
+    expect(buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, existing, 5, newId).jobs[0].outputTemplate).toBe(ID)
+  })
+  it('adds the video id for the same video at different options (720 vs 1080 MKV)', () => {
+    const existing = [mkJob(1, { key: 'Youtube:v1', title: 'Me at the zoo', status: 'completed', outDir: 'D:\\V', options: DEFAULT_OPTIONS })]
+    const r = buildJobs(video, { url: video.url, options: { ...DEFAULT_OPTIONS, maxHeight: 1080 } }, settings, existing, 5, newId)
+    expect(r.jobs[0].outputTemplate).toBe(ID)
+  })
+  it('keeps the plain name for the same video and options (the Replace flow) and for other folders', () => {
+    const same = [mkJob(1, { key: 'Youtube:v1', title: 'Me at the zoo', status: 'completed', outDir: 'D:\\V', options: DEFAULT_OPTIONS })]
+    expect(buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, same, 5, newId).jobs[0].outputTemplate).toBeUndefined()
+    const elsewhere = [mkJob(1, { key: 'Youtube:other', title: 'Me at the zoo', status: 'completed', outDir: 'E:\\Music' })]
+    expect(buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, elsewhere, 5, newId).jobs[0].outputTemplate).toBeUndefined()
+  })
+  it('within one playlist, only the later same-title videos get the id', () => {
+    const twins: PlaylistPreview = {
+      ...playlist,
+      entries: [
+        { key: 'Youtube:a', url: 'https://www.youtube.com/watch?v=a', title: 'Intro' },
+        { key: 'Youtube:b', url: 'https://www.youtube.com/watch?v=b', title: 'intro ' }
+      ]
+    }
+    const r = buildJobs(twins, { url: twins.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId)
+    expect(r.jobs.map((j) => j.outputTemplate)).toEqual([undefined, ID])
+  })
+})
+
 describe('sanitizeFolderName', () => {
   it('sanitizes playlist folder names', () => {
     expect(sanitizeFolderName('a/b:c?*. ')).toBe('a_b_c__')

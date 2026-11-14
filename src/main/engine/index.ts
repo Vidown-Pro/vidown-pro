@@ -69,7 +69,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
           outDir: job.outDir,
           tempDir: job.tempDir,
           formatId: job.formatId,
-          forceOverwrite: job.forceOverwrite
+          forceOverwrite: job.forceOverwrite,
+          outputTemplate: job.outputTemplate
         }),
         onLine
       ),

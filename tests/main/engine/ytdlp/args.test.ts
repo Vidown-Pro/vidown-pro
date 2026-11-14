@@ -144,6 +144,9 @@ describe('resume and overwrite', () => {
     )
     expect(pair(buildDownloadArgs(U, audio({ audioFormat: 'm4a' }), { ...ctx, formatId: '140' }), '-f')).toBe('140/ba[ext=m4a]/ba')
   })
+  it('uses the job output template when given', () => {
+    expect(pair(buildDownloadArgs(U, video(), { ...ctx, outputTemplate: '%(title)s [%(id)s].%(ext)s' }), '-o')).toBe('%(title)s [%(id)s].%(ext)s')
+  })
   it('forces overwrite only for Replace', () => {
     expect(buildDownloadArgs(U, video(), { ...ctx, forceOverwrite: true })).toContain('--force-overwrites')
     expect(buildDownloadArgs(U, video(), ctx)).not.toContain('--force-overwrites')

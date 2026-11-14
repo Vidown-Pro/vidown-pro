@@ -64,6 +64,7 @@ export interface Job {
   resumeBytes?: number
   fileMissing?: boolean
   restartedFromZero?: boolean // resume couldn't continue the partial file
+  outputTemplate?: string // yt-dlp -o; set to include the video id when another video would get the same file name
   pid?: number
   createdAt: number // epoch ms
   startedAt?: number

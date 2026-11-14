@@ -22,7 +22,8 @@ export class JobStore {
   private listeners = new Set<(p: JobsPatch) => void>()
   private emitTimer?: ReturnType<typeof setTimeout>
   private saveTimer?: ReturnType<typeof setTimeout>
-  private lastWrite: Promise<void> = Promise.resolve()
+  private saveQueued?: ReturnType<typeof setImmediate>
+  private settingsWrite: Promise<void> = Promise.resolve()
 
   private constructor(
     private dir: string,
@@ -95,7 +96,7 @@ export class JobStore {
 
   setSettings(patch: Partial<Settings>): Settings {
     this.s = { ...this.s, ...patch }
-    this.lastWrite = writeJsonAtomic(join(this.dir, 'settings.json'), this.s).catch((e) => console.error('settings.json write failed', e))
+    this.settingsWrite = writeJsonAtomic(join(this.dir, 'settings.json'), this.s).catch((e) => console.error('settings.json write failed', e))
     return this.s
   }
 
@@ -113,18 +114,24 @@ export class JobStore {
 
   async flush(): Promise<void> {
     if (this.emitTimer) this.emit()
-    this.saveNow()
-    await this.lastWrite
+    clearTimeout(this.saveTimer)
+    this.saveTimer = undefined
+    clearImmediate(this.saveQueued)
+    await Promise.all([this.writeJobs(), this.settingsWrite])
   }
 
+  /** Coalesces every change made in the same tick (e.g. "Pause all" on 1,000 jobs) into one write. */
   private saveNow(): void {
     clearTimeout(this.saveTimer)
     this.saveTimer = undefined
-    const settingsWrite = this.lastWrite
-    const jobsWrite = writeJsonAtomic(join(this.dir, 'jobs.json'), { jobs: this.jobs(), groups: this.groups() }).catch((e) =>
+    this.saveQueued ??= setImmediate(() => void this.writeJobs())
+  }
+
+  private writeJobs(): Promise<void> {
+    this.saveQueued = undefined
+    return writeJsonAtomic(join(this.dir, 'jobs.json'), { jobs: this.jobs(), groups: this.groups() }).catch((e) =>
       console.error('jobs.json write failed', e)
     )
-    this.lastWrite = Promise.all([settingsWrite, jobsWrite]).then(() => {})
   }
 
   private saveSoon(): void {

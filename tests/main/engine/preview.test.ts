@@ -86,6 +86,31 @@ describe('mapPreview video', () => {
   })
 })
 
+describe('mapPreview bare channel URL (review: Important #3)', () => {
+  // yt-dlp -J --flat-playlist https://www.youtube.com/@BlenderOfficial returns one entry per tab,
+  // each a playlist with no url/ie_key and the same channel id, with the videos nested inside
+  const tab = (title: string, entries: object[]): object => ({ _type: 'playlist', id: 'UCSMOQeBJ2RAnuFungnQOxLg', title, webpage_url: 'u', entries })
+  const v = (id: string, extra: object = {}): object => ({ _type: 'url', ie_key: 'Youtube', id, url: `https://www.youtube.com/watch?v=${id}`, title: id.toUpperCase(), ...extra })
+  const channel = {
+    _type: 'playlist',
+    id: 'UCSMOQeBJ2RAnuFungnQOxLg',
+    title: 'Blender',
+    extractor_key: 'YoutubeTab',
+    entries: [tab('Blender - Videos', [v('a'), v('b')]), tab('Blender - Live', []), tab('Blender - Shorts', [v('c', { url: 'https://www.youtube.com/shorts/c' }), v('a')])]
+  }
+  it('lists the videos from every tab once, in order', () => {
+    const p = mapPreview(channel, 'https://www.youtube.com/@BlenderOfficial')
+    if (p.kind !== 'playlist') throw new Error('expected playlist')
+    expect(p.entries.map((e) => e.key)).toEqual(['Youtube:a', 'Youtube:b', 'Youtube:c'])
+    expect(p.entries[2].url).toBe('https://www.youtube.com/shorts/c')
+  })
+  it('drops entries that are not downloadable videos', () => {
+    const p = mapPreview({ ...channel, entries: [v('a'), { _type: 'url', ie_key: 'Youtube', id: 'nourl', title: 'x' }, null] }, 'u')
+    if (p.kind !== 'playlist') throw new Error('expected playlist')
+    expect(p.entries.map((e) => e.key)).toEqual(['Youtube:a'])
+  })
+})
+
 describe('mapPreview playlist', () => {
   const p = mapPreview(channel, 'https://www.youtube.com/@jawed/videos')
   it('maps header and entries', () => {

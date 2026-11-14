@@ -34,6 +34,12 @@ function createWindow(): BrowserWindow {
     if (details.url.startsWith('https://')) shell.openExternal(details.url)
     return { action: 'deny' }
   })
+  // The window only ever shows the app. Without this, dropping a link or file on it navigates away,
+  // and the foreign page would get window.api through the preload.
+  w.webContents.on('will-navigate', (e, url) => {
+    const devUrl = is.dev ? process.env['ELECTRON_RENDERER_URL'] : undefined
+    if (!devUrl || !url.startsWith(devUrl)) e.preventDefault()
+  })
 
   // Closing pauses active downloads (they come back as "interrupted") and flushes state to disk.
   w.on('close', async (e) => {
@@ -61,7 +67,19 @@ function createWindow(): BrowserWindow {
   return w
 }
 
+// One copy at a time: a second one would kill the first one's downloads during recovery and both
+// would write jobs.json. Launching again just brings the open window forward.
+const isFirstInstance = app.requestSingleInstanceLock()
+if (!isFirstInstance) app.exit(0)
+app.on('second-instance', () => {
+  if (!win || win.isDestroyed()) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+})
+
 app.whenReady().then(async () => {
+  if (!isFirstInstance) return
   electronApp.setAppUserModelId('com.vidownpro.app')
   app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
 

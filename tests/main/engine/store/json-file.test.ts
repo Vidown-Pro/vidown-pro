@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -32,6 +32,20 @@ describe('json-file', () => {
     await writeJsonAtomic(file, { v: 1 })
     await writeJsonAtomic(file, { v: 2 })
     expect((await readdir(dir)).sort()).toEqual(['x.json', 'x.json.bak'])
+  })
+
+  it('coalesces a burst of writes: only the first and the latest reach disk', async () => {
+    // review finding: 1,000 back-to-back saves each rewrote the whole file
+    await Promise.all(Array.from({ length: 100 }, (_, i) => writeJsonAtomic(file, { i })))
+    expect(await readJson(file, null)).toEqual({ i: 99 })
+    expect(JSON.parse(await readFile(file + '.bak', 'utf8'))).toEqual({ i: 0 })
+  })
+
+  it('keeps a copy instead of losing data when both files are unreadable', async () => {
+    await writeFile(file, '\0\0\0')
+    await writeFile(file + '.bak', '\0\0')
+    expect(await readJson(file, { empty: true })).toEqual({ empty: true })
+    expect((await readdir(dir)).some((f) => f.startsWith('x.json.corrupt-'))).toBe(true)
   })
 
   it('serializes concurrent writes', async () => {

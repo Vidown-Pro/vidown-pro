@@ -88,6 +88,19 @@ describe('Scheduler starting', () => {
     expect(sched.activeCount()).toBe(2)
   })
 
+  it('a job whose process cannot even start fails and frees its slot', async () => {
+    // review: a synchronous throw in start() left the job "starting" forever, holding a slot
+    await setup([mkJob(1), mkJob(2)], { maxConcurrent: 1 })
+    const realStart = (sched as unknown as { deps: { start: (...a: unknown[]) => unknown } }).deps.start
+    ;(sched as unknown as { deps: { start: (...a: unknown[]) => unknown } }).deps.start = (job, onLine) => {
+      if ((job as { id: string }).id === 'j1') throw new TypeError('The "args[44]" argument must be of type string. Received undefined')
+      return realStart(job, onLine)
+    }
+    sched.tick()
+    expect(job('j1')).toMatchObject({ status: 'failed', error: { kind: 'unknown', message: 'Could not start the download.' } })
+    expect(job('j2').status).toBe('starting')
+  })
+
   it('offline starts nothing', async () => {
     await setup([mkJob(1)])
     online = false
@@ -170,6 +183,28 @@ describe('Scheduler completion', () => {
     sched.tick()
     files.set('X', { size: 0, mtimeMs: clock })
     runs[0].out('@@FILE X')
+    runs[0].exit(0)
+    await settle()
+    expect(job('j1').status).toBe('failed')
+  })
+
+  it('refuses a file another video owns and keeps its own partial files', async () => {
+    // review Critical #1: job 2 was marked Completed with job 1's file and its own download deleted
+    await setup([mkJob(1, { status: 'completed', filePath: 'D:\\V\\Song.mkv', key: 'Youtube:one' }), mkJob(2, { key: 'Youtube:two' })])
+    sched.tick()
+    files.set('d:\\v\\song.mkv', { size: 10, mtimeMs: clock })
+    runs[0].out('@@FILE d:\\v\\song.mkv')
+    runs[0].exit(0)
+    await settle()
+    expect(job('j2')).toMatchObject({ status: 'failed', error: { kind: 'unknown' } })
+    expect(job('j2').error!.message).toMatch(/same name/)
+    expect(removed).toEqual([])
+  })
+
+  it('ignores a file path left over from an earlier run', async () => {
+    await setup([mkJob(1, { status: 'paused', filePath: 'OLD' })])
+    files.set('OLD', { size: 10, mtimeMs: clock })
+    sched.resume('j1')
     runs[0].exit(0)
     await settle()
     expect(job('j1').status).toBe('failed')

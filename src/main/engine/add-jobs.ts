@@ -12,6 +12,9 @@ export function sanitizeFolderName(name: string): string {
   return RESERVED.test(s) ? `_${s}` : s
 }
 
+const ID_TEMPLATE = '%(title)s [%(id)s].%(ext)s'
+const sameName = (title: string): string => title.trim().toLocaleLowerCase()
+
 export function buildJobs(
   preview: Preview,
   req: AddRequest,
@@ -33,9 +36,16 @@ export function buildJobs(
     }
     busy.add(e.key)
     const id = newId()
+    // a different video (or this one at other options) already headed for the same file name:
+    // put the video id in the name so neither is mistaken for the other
+    const name = sameName(e.title)
+    const clash = [...existing, ...jobs].some(
+      (j) => sameName(j.title) === name && j.outDir.toLowerCase() === outDir.toLowerCase() && (j.key !== e.key || optionsKey(j.options) !== wanted)
+    )
     jobs.push({
       id,
       ...(groupId && { groupId }),
+      ...(clash && { outputTemplate: ID_TEMPLATE }),
       key: e.key,
       url: e.url,
       title: e.title,

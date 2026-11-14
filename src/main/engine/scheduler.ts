@@ -50,15 +50,16 @@ export class Scheduler {
 
   tick(): void {
     if (this.stopped || !this.deps.isOnline()) return
-    const free = this.store.settings().maxConcurrent - this.activeCount()
-    if (free <= 0) return
+    let free = this.store.settings().maxConcurrent - this.activeCount()
     const now = this.now()
-    this.store
+    const ready = this.store
       .jobs()
       .filter((j) => j.status === 'queued' && (!j.retryAt || j.retryAt <= now))
       .sort((a, b) => a.queueOrder - b.queueOrder)
-      .slice(0, free)
-      .forEach((j) => this.startJob(j))
+    for (const j of ready) {
+      if (free <= 0) break
+      if (this.startJob(j)) free--
+    }
   }
 
   async pause(id: string): Promise<void> {
@@ -125,7 +126,8 @@ export class Scheduler {
     this.tick()
   }
 
-  private startJob(job: Job): void {
+  /** false when the process could not be started (the job is failed instead) */
+  private startJob(job: Job): boolean {
     const started = this.store.update(job.id, {
       status: 'starting',
       startedAt: this.now(),
@@ -139,10 +141,17 @@ export class Scheduler {
       sawProgress: false,
       prevDownloaded: job.progress?.downloaded ?? 0
     } as RunState
-    state.handle = this.deps.start(started, (line) => this.onLine(job.id, state, line))
+    try {
+      state.handle = this.deps.start(started, (line) => this.onLine(job.id, state, line))
+    } catch (e) {
+      // e.g. spawn rejecting a bad argument: fail now instead of holding a slot forever
+      this.fail(started, { kind: 'unknown', message: 'Could not start the download.', details: String(e) }, {})
+      return false
+    }
     this.runs.set(job.id, state)
     this.store.update(job.id, { pid: state.handle.pid })
     state.finished = state.handle.done.then((r) => this.onExit(job.id, state, r))
+    return true
   }
 
   private onLine(id: string, st: RunState, line: string): void {
@@ -211,7 +220,13 @@ export class Scheduler {
   }
 
   private async complete(job: Job, st: RunState, base: Partial<Job>): Promise<void> {
-    const path = st.filePath ?? job.filePath
+    const path = st.filePath // only this run's @@FILE counts, never a path from an earlier run
+    const owner = path && this.store.jobs().find((j) => j.key !== job.key && j.filePath?.toLowerCase() === path.toLowerCase())
+    if (owner) {
+      // yt-dlp saw another video's file with the same name and skipped; keep our partial files
+      this.fail(job, { kind: 'unknown', message: `Another video with the same name is already saved there (“${owner.title}”).`, details: path }, base)
+      return
+    }
     const stat = path ? await this.deps.statFile(path) : null
     if (!path || !stat || stat.size <= 0) {
       this.fail(job, { kind: 'unknown', message: 'Finished but the output file is missing.', details: '' }, base)
