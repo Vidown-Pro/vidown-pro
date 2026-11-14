@@ -28,7 +28,8 @@ describe('presets', () => {
       notifications: true,
       numberPlaylistFiles: true,
       speedLimitKBps: 0,
-      watchClipboard: true
+      watchClipboard: true,
+      closeToTray: true
     })
     expect(defaultSettings('D:\\V').presets).toHaveLength(5)
   })

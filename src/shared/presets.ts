@@ -39,6 +39,7 @@ export function defaultSettings(downloadDir: string): Settings {
     numberPlaylistFiles: true,
     speedLimitKBps: 0,
     watchClipboard: true,
+    closeToTray: true,
     presets: BUILT_IN_PRESETS
   }
 }

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { access, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Api } from '@shared/ipc'
-import type { Job, JobStatus, Preview, StatusInfo } from '@shared/types'
+import type { Job, JobStatus, Preview, Settings, StatusInfo } from '@shared/types'
 import { validateSettingsPatch } from '../validate'
 import { needsPlaylistChoice } from '@shared/url'
 import { buildJobs, newPlaylistKeys } from './add-jobs'
@@ -27,6 +27,9 @@ export interface Engine extends Omit<Api, 'chooseFolder' | 'readClipboard'> {
   filePath(id: string): string | undefined
   hasJob(id: string): boolean
   hasGroup(id: string): boolean
+  settings(): Settings
+  /** live counts for the tray tooltip */
+  summary(): { active: number; queued: number; speed: number }
   shutdown(): Promise<void>
 }
 
@@ -229,6 +232,12 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     filePath: (id) => store.get(id)?.filePath,
     hasJob: (id) => !!store.get(id),
     hasGroup: (id) => store.groups().some((g) => g.id === id),
+    settings: () => store.settings(),
+    summary: () => {
+      const jobs = store.jobs()
+      const active = jobs.filter((j) => ACTIVE.includes(j.status))
+      return { active: active.length, queued: jobs.filter((j) => j.status === 'queued').length, speed: active.reduce((n, j) => n + (j.progress?.speed ?? 0), 0) }
+    },
     async shutdown() {
       clearInterval(tickTimer)
       clearInterval(onlineTimer)

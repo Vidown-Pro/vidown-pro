@@ -1,15 +1,51 @@
-import { app, shell, BrowserWindow, dialog, net, Notification } from 'electron'
+import { app, shell, BrowserWindow, dialog, net, Notification, type Tray } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { createEngine, type Engine } from './engine'
 import { registerIpc } from './ipc'
 import { createLogger } from './log'
 import { bundledBinDir, userDataDir } from './paths'
+import { createTray } from './tray'
 import icon from '../../resources/icon.png?asset'
+import trayIcon from '../../resources/icon.ico?asset'
 
 let win: BrowserWindow | null = null
 let engine: Engine | null = null
+let tray: Tray | null = null
 let quitting = false
+let trayHintShown = false
+
+function showMain(): void {
+  if (!win || win.isDestroyed()) {
+    win = createWindow()
+    return
+  }
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+}
+
+/** Quitting pauses active downloads (they come back as "interrupted") and flushes state to disk. */
+async function quitApp(): Promise<void> {
+  if (quitting || !engine) return
+  const n = engine.activeCount()
+  if (n > 0) {
+    showMain()
+    const { response } = await dialog.showMessageBox(win!, {
+      type: 'question',
+      buttons: ['Quit', 'Cancel'],
+      defaultId: 0,
+      cancelId: 1,
+      message: `Quit and pause ${n} download${n === 1 ? '' : 's'}?`,
+      detail: 'They will be ready to resume next time you open the app.'
+    })
+    if (response !== 0) return
+  }
+  quitting = true
+  tray?.destroy()
+  await engine.shutdown()
+  app.exit()
+}
 
 function createWindow(): BrowserWindow {
   const w = new BrowserWindow({
@@ -41,25 +77,21 @@ function createWindow(): BrowserWindow {
     if (!devUrl || !url.startsWith(devUrl)) e.preventDefault()
   })
 
-  // Closing pauses active downloads (they come back as "interrupted") and flushes state to disk.
-  w.on('close', async (e) => {
+  w.on('close', (e) => {
     if (quitting || !engine) return
     e.preventDefault()
-    const n = engine.activeCount()
-    if (n > 0) {
-      const { response } = await dialog.showMessageBox(w, {
-        type: 'question',
-        buttons: ['Quit', 'Cancel'],
-        defaultId: 0,
-        cancelId: 1,
-        message: `Quit and pause ${n} download${n === 1 ? '' : 's'}?`,
-        detail: 'They will be ready to resume next time you open the app.'
-      })
-      if (response !== 0) return
+    if (!engine.settings().closeToTray) {
+      void quitApp()
+      return
     }
-    quitting = true
-    await engine.shutdown()
-    app.exit()
+    // keep running in the tray; downloads continue
+    w.hide()
+    if (!trayHintShown && Notification.isSupported()) {
+      trayHintShown = true
+      const n = new Notification({ title: 'VIDown Pro is still running', body: 'Downloads continue in the background. Use the tray icon to open or quit the app.' })
+      n.on('click', showMain)
+      n.show()
+    }
   })
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'])
@@ -72,10 +104,7 @@ function createWindow(): BrowserWindow {
 const isFirstInstance = app.requestSingleInstanceLock()
 if (!isFirstInstance) app.exit(0)
 app.on('second-instance', () => {
-  if (!win || win.isDestroyed()) return
-  if (win.isMinimized()) win.restore()
-  win.show()
-  win.focus()
+  if (win) showMain()
 })
 
 app.whenReady().then(async () => {
@@ -92,7 +121,9 @@ app.whenReady().then(async () => {
       isOnline: () => net.isOnline(),
       notify: (title, body) => {
         if (win?.isFocused() || !Notification.isSupported()) return
-        new Notification({ title, body }).show()
+        const n = new Notification({ title, body })
+        n.on('click', showMain)
+        n.show()
       },
       log
     })
@@ -104,7 +135,19 @@ app.whenReady().then(async () => {
   }
   log('info', 'started', { version: app.getVersion() })
   registerIpc(engine, () => win)
+  const e = engine
+  tray = createTray(
+    trayIcon,
+    {
+      show: showMain,
+      pauseAll: () => void e.bulkAction('pauseAll'),
+      resumeAll: () => void e.bulkAction('resumeAll'),
+      quit: () => void quitApp()
+    },
+    () => e.summary()
+  )
   win = createWindow()
 })
 
-app.on('window-all-closed', () => app.quit())
+// Windows are hidden, not closed, while the app lives in the tray; quitting goes through quitApp().
+app.on('window-all-closed', () => {})

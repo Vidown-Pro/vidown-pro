@@ -63,7 +63,9 @@ try {
     header.writeUInt32LE(offset, e + 12)
     offset += images[i].length
   })
-  writeFileSync(join(root, 'build', 'icon.ico'), Buffer.concat([header, ...images]))
+  const ico = Buffer.concat([header, ...images])
+  writeFileSync(join(root, 'build', 'icon.ico'), ico) // installer + exe
+  writeFileSync(join(root, 'resources', 'icon.ico'), ico) // tray icon (Windows prefers .ico there)
   console.log('icons written')
 } finally {
   rmSync(work, { recursive: true, force: true })

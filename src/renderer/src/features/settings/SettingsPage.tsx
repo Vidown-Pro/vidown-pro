@@ -160,6 +160,9 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
               ]}
             />
           </Row>
+          <Row title="Keep running in the tray" hint="Closing the window keeps downloads going; open or quit the app from the tray icon.">
+            <Switch checked={s.closeToTray} onCheckedChange={(closeToTray) => save({ closeToTray })} aria-label="Keep running in the tray" />
+          </Row>
           <Row title="Detect copied links" hint="When you switch to the app with a YouTube link copied, offer to add it.">
             <Switch checked={s.watchClipboard} onCheckedChange={(watchClipboard) => save({ watchClipboard })} aria-label="Detect copied links" />
           </Row>

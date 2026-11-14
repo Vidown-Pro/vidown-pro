@@ -42,6 +42,7 @@ const CHECKS: { [K in keyof Settings]-?: (v: unknown) => boolean } = {
   numberPlaylistFiles: isBool,
   speedLimitKBps: (v) => isInt(v, 0, 1_000_000),
   watchClipboard: isBool,
+  closeToTray: isBool,
   presets: (v) => Array.isArray(v) && v.length <= 100 && v.every(isPreset),
   lastOptions: isValidOptions
 }
