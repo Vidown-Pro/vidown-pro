@@ -1,6 +1,6 @@
 // Builds the app icons from resources/logo.png using the bundled ffmpeg (`npm run make-icons`).
-// The logo is an opaque square with a black margin around a rounded tile, so we crop the tile
-// and cut its corners to transparent. CROP/RADIUS were measured for the current logo.png.
+// logo.png is the wide brand artwork (symbol + "ViDown pro" wordmark on navy). Icons use only the
+// symbol: crop a square around it and round the corners to transparent, like an app tile.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -10,17 +10,24 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const ffmpeg = join(root, 'resources', 'bin', 'ffmpeg.exe')
 const SRC = join(root, 'resources', 'logo.png')
-const CROP = { x: 76, y: 70, size: 1100 }
-const RADIUS = 230 // a bit larger than the tile's own corner so no black survives
+const CROP = { x: 525, y: 105, size: 395 } // largest square around the symbol that avoids the wordmark
+const PAD = 50 // breathing room: the crop's edge colours are smeared outward and blurred
+const RADIUS = 104 // ~22% of the padded tile, matching Windows 11 app-icon rounding
 
 const work = mkdtempSync(join(tmpdir(), 'ytd-icons-'))
 const run = (args) => execFileSync(ffmpeg, ['-v', 'error', '-y', ...args])
 try {
-  const S = CROP.size
+  const C = CROP.size
+  const S = C + 2 * PAD
   const far = S - 1 - RADIUS
   const inside = `lte(pow(max(max(${RADIUS}-X,X-${far}),0),2)+pow(max(max(${RADIUS}-Y,Y-${far}),0),2),${RADIUS * RADIUS})`
   const master = join(work, 'master.png')
-  run(['-i', SRC, '-vf', `crop=${S}:${S}:${CROP.x}:${CROP.y},format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(${inside},255,0)'`, master])
+  const graph = [
+    `[0]crop=${C}:${C}:${CROP.x}:${CROP.y},split[c1][c2]`,
+    `[c1]pad=${S}:${S}:${PAD}:${PAD},fillborders=left=${PAD}:right=${PAD}:top=${PAD}:bottom=${PAD}:mode=smear,gblur=sigma=18[bg]`,
+    `[bg][c2]overlay=${PAD}:${PAD},format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(${inside},255,0)'`
+  ].join(';')
+  run(['-i', SRC, '-filter_complex', graph, master])
 
   const png = (size) => {
     const out = join(work, `${size}.png`)
