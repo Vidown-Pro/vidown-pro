@@ -1,5 +1,6 @@
 // Each option really produces the promised file (checked with ffprobe). Run with `npm run test:smoke`.
 import { execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -61,6 +62,13 @@ describe('formats smoke', () => {
     expect(probe.streams.some((s) => s.codec_type === 'subtitle')).toBe(true)
     // MKV stores the cover as an attachment (or an attached_pic video stream)
     expect(probe.streams.some((s) => s.codec_type === 'attachment' || s.disposition?.attached_pic === 1), 'cover embedded (#6)').toBe(true)
+  }, 180_000)
+
+  it('WebM with embedded English subtitles (as WebVTT)', async () => {
+    const { path, probe } = await download({ container: 'webm', subtitles: { enabled: true, langs: ['en'], includeAuto: false, embed: true } })
+    expect(path.endsWith('.webm')).toBe(true)
+    expect(probe.streams.find((s) => s.codec_type === 'subtitle')?.codec_name).toBe('webvtt')
+    expect(existsSync(path.replace(/\.webm$/, '.en.srt')), 'no leftover .srt next to the video').toBe(false)
   }, 180_000)
 
   it('MP3 192 kbps with tags and cover art', async () => {
