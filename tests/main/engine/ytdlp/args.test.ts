@@ -73,6 +73,21 @@ describe('video formats', () => {
     expect(pair(a, '-S')).toBe('res:720')
     expect(pair(a, '--merge-output-format')).toBe('webm')
   })
+  it('embeds chapters and the cover image in MKV/MP4 (#6)', () => {
+    for (const container of ['mkv', 'mp4'] as const) {
+      const a = buildDownloadArgs(U, video({ container }), ctx)
+      expect(a).toContain('--embed-chapters')
+      expect(a).toContain('--embed-thumbnail')
+    }
+  })
+  it('embeds chapters but no cover in WebM, which cannot hold one', () => {
+    const a = buildDownloadArgs(U, video({ container: 'webm' }), ctx)
+    expect(a).toContain('--embed-chapters')
+    expect(a).not.toContain('--embed-thumbnail')
+  })
+  it('embeds chapters in audio files too', () => {
+    expect(buildDownloadArgs(U, audio({ audioFormat: 'm4a' }), ctx)).toContain('--embed-chapters')
+  })
   it('does not embed thumbnails or metadata flags meant for audio', () => {
     expect(buildDownloadArgs(U, video(), ctx)).not.toContain('-x')
   })

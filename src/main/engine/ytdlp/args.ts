@@ -31,6 +31,7 @@ function formatArgs(o: DownloadOptions, formatId?: string): string[] {
     // verified 2026-11-14: gives H.264+AAC up to 1080p, VP9 above (YouTube has no H.264 there)
     args.push('-S', o.container === 'mp4' ? `${res},vcodec:h264,acodec:aac` : res)
     args.push('--merge-output-format', o.container)
+    if (o.container !== 'webm') args.push('--embed-thumbnail') // WebM has no cover-art slot
     const s = o.subtitles
     if (s.enabled) {
       args.push('--write-subs')
@@ -39,6 +40,7 @@ function formatArgs(o: DownloadOptions, formatId?: string): string[] {
       if (s.embed) args.push('--embed-subs')
     }
   }
+  args.push('--embed-chapters')
   // Resume pins the format chosen on the first run, falling back to the rule if YouTube dropped it.
   const f = formatId ? `${formatId}/${rule ?? 'bv*+ba/b'}` : rule
   return f ? ['-f', f, ...args] : args
