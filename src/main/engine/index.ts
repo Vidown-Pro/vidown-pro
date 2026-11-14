@@ -1,0 +1,199 @@
+import { randomUUID } from 'node:crypto'
+import { rm, stat } from 'node:fs/promises'
+import { join } from 'node:path'
+import type { Api } from '@shared/ipc'
+import type { Job, JobStatus, Preview, StatusInfo } from '@shared/types'
+import { validateSettingsPatch } from '../validate'
+import { buildJobs } from './add-jobs'
+import { fetchPreview } from './preview'
+import { Scheduler } from './scheduler'
+import { JobStore } from './store/job-store'
+import { prepareTools, toolVersions, updateYtDlp } from './tools'
+import { buildDownloadArgs } from './ytdlp/args'
+import { runYtDlp } from './ytdlp/process'
+
+export interface EngineDeps {
+  dataDir: string
+  bundledBinDir: string
+  defaultDownloadDir: string
+  isOnline(): boolean
+  notify(title: string, body: string): void
+  log(level: 'info' | 'warn' | 'error', msg: string, data?: unknown): void
+}
+export interface Engine extends Omit<Api, 'chooseFolder'> {
+  activeCount(): number
+  filePath(id: string): string | undefined
+  hasJob(id: string): boolean
+  hasGroup(id: string): boolean
+  shutdown(): Promise<void>
+}
+
+const ACTIVE: JobStatus[] = ['starting', 'downloading', 'processing', 'pausing']
+const PREVIEW_CACHE = 20
+
+export async function createEngine(deps: EngineDeps): Promise<Engine> {
+  const store = await JobStore.load(deps.dataDir, deps.defaultDownloadDir)
+  // Task 11: startup recovery runs here, before anything starts
+  const tools = await prepareTools(deps.bundledBinDir, join(deps.dataDir, 'bin'))
+
+  const status: StatusInfo = { online: deps.isOnline(), tools: {}, interruptedOnStartup: 0 }
+  const statusListeners = new Set<(s: StatusInfo) => void>()
+  const emitStatus = (): void => statusListeners.forEach((cb) => cb({ ...status }))
+  void toolVersions(tools).then((v) => {
+    status.tools = v
+    emitStatus()
+  })
+
+  const groupTitle = (job: Job): string => store.groups().find((g) => g.id === job.groupId)?.title ?? job.title
+  const scheduler = new Scheduler({
+    store,
+    start: (job, onLine) =>
+      runYtDlp(
+        tools.ytdlp,
+        buildDownloadArgs(job.url, job.options, {
+          tools,
+          outDir: job.outDir,
+          tempDir: job.tempDir,
+          formatId: job.formatId,
+          forceOverwrite: job.forceOverwrite
+        }),
+        onLine
+      ),
+    isOnline: () => status.online,
+    statFile: async (p) => {
+      try {
+        const s = await stat(p)
+        return { size: s.size, mtimeMs: s.mtimeMs }
+      } catch {
+        return null
+      }
+    },
+    removeDir: (p) => rm(p, { recursive: true, force: true }),
+    notify: (kind, job) => {
+      if (kind === 'failed') deps.log('warn', 'job failed', { id: job.id, url: job.url, error: job.error })
+      if (!store.settings().notifications) return
+      if (kind === 'completed') deps.notify('Download complete', job.title)
+      else if (kind === 'failed') deps.notify('Download failed', `${job.title} — ${job.error?.message ?? ''}`)
+      else deps.notify('Playlist complete', groupTitle(job))
+    }
+  })
+
+  const tickTimer = setInterval(() => scheduler.tick(), 1000)
+  const onlineTimer = setInterval(() => {
+    const online = deps.isOnline()
+    if (online === status.online) return
+    status.online = online
+    emitStatus()
+    scheduler.tick()
+  }, 3000)
+  scheduler.tick()
+
+  const previews = new Map<string, Preview>()
+  const remember = (url: string, p: Preview): void => {
+    previews.delete(url)
+    previews.set(url, p)
+    if (previews.size > PREVIEW_CACHE) previews.delete(previews.keys().next().value!)
+  }
+  const downloadedAt = (key: string): number | undefined => store.findCompleted(key)?.finishedAt
+  const removeJob = async (job: Job): Promise<void> => {
+    if (ACTIVE.includes(job.status)) throw new Error('Pause or cancel the download before removing it.')
+    store.remove(job.id)
+    // partial files only; a finished download is never deleted
+    await rm(job.tempDir, { recursive: true, force: true })
+  }
+
+  return {
+    async getState() {
+      return { jobs: store.jobs(), groups: store.groups(), settings: store.settings(), status: { ...status } }
+    },
+
+    async preview(url, choice) {
+      const r = await fetchPreview(tools, url, choice)
+      if (!r.ok) {
+        deps.log('warn', 'preview failed', { url, error: r.error })
+        return r
+      }
+      const p = r.preview
+      const marked: Preview =
+        p.kind === 'video'
+          ? { ...p, downloadedAt: downloadedAt(p.key) }
+          : { ...p, entries: p.entries.map((e) => ({ ...e, downloadedAt: downloadedAt(e.key) })) }
+      remember(url, marked)
+      return { ok: true, preview: marked }
+    },
+
+    async addJobs(req) {
+      const preview = previews.get(req.url)
+      if (!preview) throw new Error('Preview expired — paste the link again.')
+      const { jobs, group, duplicates } = buildJobs(preview, req, store.settings(), store.jobs(), Date.now(), randomUUID)
+      if (jobs.length) store.add(jobs, group)
+      scheduler.tick()
+      return { added: jobs.length, duplicates }
+    },
+
+    async jobAction(id, a) {
+      const job = store.get(id)
+      if (!job) return
+      if (a === 'pause') await scheduler.pause(id)
+      else if (a === 'resume') scheduler.resume(id)
+      else if (a === 'retry') scheduler.retry(id)
+      else if (a === 'cancel') await scheduler.cancel(id)
+      else if (a === 'replace') scheduler.replace(id)
+      else if (a === 'moveTop') scheduler.move(id, 'top')
+      else if (a === 'moveBottom') scheduler.move(id, 'bottom')
+      else if (a === 'remove') await removeJob(job)
+      // 'open' / 'showInFolder' need Electron's shell and are handled in ipc.ts
+    },
+
+    async groupAction(id, a) {
+      const jobs = store.jobs().filter((j) => j.groupId === id)
+      for (const j of jobs) {
+        if (a === 'pause') await scheduler.pause(j.id)
+        else if (a === 'resume') scheduler.resume(j.id)
+        else if (a === 'retry') scheduler.retry(j.id)
+        else if (a === 'cancel') await scheduler.cancel(j.id)
+        else if (a === 'remove' && !ACTIVE.includes(j.status)) await removeJob(j)
+      }
+      if (a === 'remove' && !store.jobs().some((j) => j.groupId === id)) store.removeGroup(id)
+    },
+
+    async bulkAction(a) {
+      for (const j of store.jobs()) {
+        if (a === 'pauseAll' && (j.status === 'queued' || ACTIVE.includes(j.status))) await scheduler.pause(j.id)
+        else if (a === 'resumeAll' && (j.status === 'paused' || j.status === 'interrupted')) scheduler.resume(j.id)
+        else if (a === 'retryFailed' && j.status === 'failed') scheduler.retry(j.id)
+      }
+    },
+
+    async updateSettings(patch) {
+      const s = store.setSettings(validateSettingsPatch(patch))
+      scheduler.tick()
+      return s
+    },
+
+    async updateYtDlp() {
+      const r = await updateYtDlp(tools)
+      deps.log(r.ok ? 'info' : 'warn', 'yt-dlp update', r)
+      if (r.ok) {
+        status.tools = { ...status.tools, ytdlp: r.version }
+        emitStatus()
+      }
+      return r
+    },
+
+    onJobs: (cb) => store.onChange(cb),
+    onStatus: (cb) => {
+      statusListeners.add(cb)
+      return () => statusListeners.delete(cb)
+    },
+    activeCount: () => scheduler.activeCount(),
+    filePath: (id) => store.get(id)?.filePath,
+    hasJob: (id) => !!store.get(id),
+    hasGroup: (id) => store.groups().some((g) => g.id === id),
+    async shutdown() {
+      clearInterval(tickTimer)
+      clearInterval(onlineTimer)
+      await scheduler.shutdown()
+    }
+  }
+}

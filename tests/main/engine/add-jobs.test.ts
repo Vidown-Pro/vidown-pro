@@ -1,0 +1,106 @@
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { buildJobs, sanitizeFolderName } from '../../../src/main/engine/add-jobs'
+import { DEFAULT_OPTIONS, defaultSettings } from '@shared/presets'
+import type { PlaylistPreview, VideoPreview } from '@shared/types'
+import { mkJob } from '../../helpers/jobs'
+
+const settings = defaultSettings('D:\\V')
+let n = 0
+const newId = (): string => `id${++n}`
+
+const video: VideoPreview = {
+  kind: 'video',
+  url: 'https://youtu.be/v1',
+  key: 'Youtube:v1',
+  title: 'Me at the zoo',
+  uploader: 'jawed',
+  durationSec: 19,
+  thumbnail: 'th',
+  heights: [],
+  audioSizes: {},
+  subtitleLangs: []
+}
+const playlist: PlaylistPreview = {
+  kind: 'playlist',
+  url: 'https://www.youtube.com/playlist?list=PL1',
+  title: 'My: list?',
+  uploader: 'chan',
+  thumbnail: 'pt',
+  entries: [
+    { key: 'Youtube:a', url: 'https://www.youtube.com/watch?v=a', title: 'A', durationSec: 1 },
+    { key: 'Youtube:b', url: 'https://www.youtube.com/watch?v=b', title: 'B', durationSec: 2 },
+    { key: 'Youtube:c', url: 'https://www.youtube.com/watch?v=c', title: 'C', durationSec: 3 }
+  ]
+}
+
+describe('buildJobs', () => {
+  it('makes one queued job for a single video', () => {
+    const r = buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, [mkJob(7, { queueOrder: 7 })], 123, () => 'J')
+    expect(r.duplicates).toBe(0)
+    expect(r.group).toBeUndefined()
+    expect(r.jobs).toEqual([
+      {
+        id: 'J',
+        key: 'Youtube:v1',
+        url: 'https://youtu.be/v1',
+        title: 'Me at the zoo',
+        uploader: 'jawed',
+        durationSec: 19,
+        thumbnail: 'th',
+        options: DEFAULT_OPTIONS,
+        outDir: 'D:\\V',
+        tempDir: join('D:\\V', '.yt-downloader-temp', 'J'),
+        status: 'queued',
+        queueOrder: 8,
+        attempts: 0,
+        createdAt: 123
+      }
+    ])
+  })
+
+  it('makes grouped jobs for selected playlist items, in playlist order', () => {
+    const r = buildJobs(playlist, { url: playlist.url, selectedKeys: ['Youtube:c', 'Youtube:a'], options: DEFAULT_OPTIONS }, settings, [], 5, newId)
+    expect(r.group).toMatchObject({ url: playlist.url, title: 'My: list?', uploader: 'chan', thumbnail: 'pt', createdAt: 5 })
+    expect(r.jobs.map((j) => j.key)).toEqual(['Youtube:a', 'Youtube:c'])
+    expect(r.jobs.map((j) => j.queueOrder)).toEqual([1, 2])
+    expect(r.jobs.every((j) => j.groupId === r.group!.id)).toBe(true)
+    expect(r.jobs[0].outDir).toBe(join('D:\\V', 'My_ list_'))
+  })
+
+  it('downloads the whole playlist when no selection is given', () => {
+    expect(buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId).jobs).toHaveLength(3)
+  })
+
+  it('skips the playlist subfolder when disabled', () => {
+    const r = buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, { ...settings, playlistSubfolder: false }, [], 5, newId)
+    expect(r.jobs[0].outDir).toBe('D:\\V')
+  })
+
+  it('skips duplicates that are queued or active', () => {
+    const existing = [
+      mkJob(1, { key: 'Youtube:a', status: 'queued', options: DEFAULT_OPTIONS }),
+      mkJob(2, { key: 'Youtube:b', status: 'downloading', options: DEFAULT_OPTIONS }),
+      mkJob(3, { key: 'Youtube:c', status: 'completed', options: DEFAULT_OPTIONS })
+    ]
+    const r = buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, settings, existing, 5, newId)
+    expect(r.duplicates).toBe(2)
+    expect(r.jobs.map((j) => j.key)).toEqual(['Youtube:c'])
+  })
+
+  it('does not count the same video with different options as a duplicate', () => {
+    const existing = [mkJob(1, { key: 'Youtube:v1', status: 'queued', options: DEFAULT_OPTIONS })]
+    const mp3 = { ...DEFAULT_OPTIONS, mode: 'audio' as const }
+    expect(buildJobs(video, { url: video.url, options: mp3 }, settings, existing, 5, newId).jobs).toHaveLength(1)
+  })
+})
+
+describe('sanitizeFolderName', () => {
+  it('sanitizes playlist folder names', () => {
+    expect(sanitizeFolderName('a/b:c?*. ')).toBe('a_b_c__')
+    expect(sanitizeFolderName('قائمة 🎵')).toBe('قائمة 🎵')
+    expect(sanitizeFolderName('...')).toBe('Playlist')
+    expect(sanitizeFolderName('x'.repeat(200))).toHaveLength(120)
+    expect(sanitizeFolderName('tab\there')).toBe('tab_here')
+  })
+})

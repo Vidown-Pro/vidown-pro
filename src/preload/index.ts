@@ -1,4 +1,29 @@
-import { contextBridge } from 'electron'
+import { contextBridge, ipcRenderer } from 'electron'
+import { invokeChannel, JOBS_EVENT, STATUS_EVENT, type Api, type InvokeName } from '@shared/ipc'
 
-// shortcut: empty bridge until Task 9 wires the typed Api
-contextBridge.exposeInMainWorld('api', {})
+const invoke = <K extends InvokeName>(name: K): Api[K] =>
+  ((...args: unknown[]) => ipcRenderer.invoke(invokeChannel(name), ...args)) as Api[K]
+
+const subscribe =
+  <T>(channel: string) =>
+  (cb: (v: T) => void): (() => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, v: T): void => cb(v)
+    ipcRenderer.on(channel, handler)
+    return () => ipcRenderer.off(channel, handler)
+  }
+
+const api: Api = {
+  getState: invoke('getState'),
+  preview: invoke('preview'),
+  addJobs: invoke('addJobs'),
+  jobAction: invoke('jobAction'),
+  groupAction: invoke('groupAction'),
+  bulkAction: invoke('bulkAction'),
+  updateSettings: invoke('updateSettings'),
+  chooseFolder: invoke('chooseFolder'),
+  updateYtDlp: invoke('updateYtDlp'),
+  onJobs: subscribe(JOBS_EVENT),
+  onStatus: subscribe(STATUS_EVENT)
+}
+
+contextBridge.exposeInMainWorld('api', api)

@@ -1,0 +1,81 @@
+import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { invokeChannel, JOBS_EVENT, STATUS_EVENT, type InvokeName } from '@shared/ipc'
+import type { BulkAction, GroupAction, JobAction } from '@shared/types'
+import { isHttpUrl } from '@shared/url'
+import type { Engine } from './engine'
+import { isValidOptions } from './validate'
+
+const JOB_ACTIONS: JobAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove', 'replace', 'open', 'showInFolder', 'moveTop', 'moveBottom']
+const GROUP_ACTIONS: GroupAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove']
+const BULK_ACTIONS: BulkAction[] = ['pauseAll', 'resumeAll', 'retryFailed']
+
+function check(ok: boolean, what: string): void {
+  if (!ok) throw new Error(`Invalid ${what}`)
+}
+
+// Everything from the renderer is untrusted: validate before it reaches the engine or the shell.
+export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | null): void {
+  const handle = (name: InvokeName, fn: (...args: unknown[]) => unknown): void => {
+    ipcMain.handle(invokeChannel(name), (_e, ...args) => fn(...args))
+  }
+
+  handle('getState', () => engine.getState())
+
+  handle('preview', (url, choice) => {
+    check(isHttpUrl(url), 'link')
+    check(choice === undefined || choice === 'video' || choice === 'playlist', 'choice')
+    return engine.preview(url as string, choice as 'video' | 'playlist' | undefined)
+  })
+
+  handle('addJobs', (req) => {
+    const r = req as Record<string, unknown> | null
+    check(!!r && typeof r === 'object', 'request')
+    check(isHttpUrl(r!.url), 'link')
+    check(
+      r!.selectedKeys === undefined ||
+        (Array.isArray(r!.selectedKeys) && r!.selectedKeys.length <= 10_000 && r!.selectedKeys.every((k) => typeof k === 'string')),
+      'selection'
+    )
+    check(isValidOptions(r!.options), 'options')
+    return engine.addJobs(r as never)
+  })
+
+  handle('jobAction', async (id, a) => {
+    check(typeof id === 'string' && engine.hasJob(id), 'job')
+    check(JOB_ACTIONS.includes(a as JobAction), 'action')
+    const path = engine.filePath(id as string)
+    if (a === 'open') {
+      if (path) {
+        const err = await shell.openPath(path)
+        if (err) throw new Error(err)
+      }
+    } else if (a === 'showInFolder') {
+      if (path) shell.showItemInFolder(path)
+    } else await engine.jobAction(id as string, a as JobAction)
+  })
+
+  handle('groupAction', (id, a) => {
+    check(typeof id === 'string' && engine.hasGroup(id), 'group')
+    check(GROUP_ACTIONS.includes(a as GroupAction), 'action')
+    return engine.groupAction(id as string, a as GroupAction)
+  })
+
+  handle('bulkAction', (a) => {
+    check(BULK_ACTIONS.includes(a as BulkAction), 'action')
+    return engine.bulkAction(a as BulkAction)
+  })
+
+  handle('updateSettings', (patch) => engine.updateSettings(patch as never)) // validated in the engine
+
+  handle('chooseFolder', async () => {
+    const win = getWindow()
+    const opts = { properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
+    const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return r.canceled ? null : (r.filePaths[0] ?? null)
+  })
+
+  handle('updateYtDlp', () => engine.updateYtDlp())
+
+  engine.onJobs((p) => getWindow()?.webContents.send(JOBS_EVENT, p))
+  engine.onStatus((s) => getWindow()?.webContents.send(STATUS_EVENT, s))
+}
