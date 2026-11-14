@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isHttpUrl, needsPlaylistChoice } from '@shared/url'
+import { isHttpUrl, isYouTubeUrl, needsPlaylistChoice } from '@shared/url'
 
 describe('isHttpUrl', () => {
   it('accepts http(s) links', () => {
@@ -12,6 +12,25 @@ describe('isHttpUrl', () => {
     expect(isHttpUrl('https://a.com/' + 'x'.repeat(2100))).toBe(false)
     expect(isHttpUrl(42)).toBe(false)
     expect(isHttpUrl('')).toBe(false)
+  })
+})
+
+describe('isYouTubeUrl', () => {
+  it('recognises YouTube video, playlist, shorts and channel links', () => {
+    for (const u of [
+      'https://www.youtube.com/watch?v=abc',
+      'https://youtu.be/abc',
+      'https://m.youtube.com/watch?v=abc',
+      'https://music.youtube.com/watch?v=abc',
+      'https://www.youtube.com/playlist?list=PL1',
+      'https://www.youtube.com/shorts/abc',
+      'https://www.youtube.com/@Blender'
+    ])
+      expect(isYouTubeUrl(u), u).toBe(true)
+  })
+  it('ignores other sites, the bare home page and look-alike domains', () => {
+    for (const u of ['https://example.com/watch?v=abc', 'https://www.youtube.com/', 'https://youtube.com.evil.io/watch?v=a', 'not a url', 'https://notyoutube.com/x'])
+      expect(isYouTubeUrl(u), u).toBe(false)
   })
 })
 

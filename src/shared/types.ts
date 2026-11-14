@@ -97,6 +97,7 @@ export interface Settings {
   notifications: boolean
   numberPlaylistFiles: boolean
   speedLimitKBps: number // total for all downloads; 0 = unlimited
+  watchClipboard: boolean // offer copied YouTube links when the window gains focus
   presets: Preset[]
   lastOptions?: DownloadOptions
 }

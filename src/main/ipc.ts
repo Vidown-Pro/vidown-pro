@@ -1,4 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
+import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import { invokeChannel, JOBS_EVENT, STATUS_EVENT, type InvokeName } from '@shared/ipc'
 import type { BulkAction, GroupAction, JobAction } from '@shared/types'
 import { isHttpUrl } from '@shared/url'
@@ -75,6 +75,9 @@ export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | nul
   })
 
   handle('updateYtDlp', () => engine.updateYtDlp())
+
+  // read only when the window gains focus and the user has 'Detect copied links' on
+  handle('readClipboard', async () => (await clipboard.readText()).trim().slice(0, 2048))
 
   engine.onJobs((p) => getWindow()?.webContents.send(JOBS_EVENT, p))
   engine.onStatus((s) => getWindow()?.webContents.send(STATUS_EVENT, s))

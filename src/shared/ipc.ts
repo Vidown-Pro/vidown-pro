@@ -22,6 +22,7 @@ export interface Api {
   updateSettings(patch: Partial<Settings>): Promise<Settings>
   chooseFolder(): Promise<string | null>
   updateYtDlp(): Promise<UpdateResult>
+  readClipboard(): Promise<string>
   onJobs(cb: (p: JobsPatch) => void): () => void
   onStatus(cb: (s: StatusInfo) => void): () => void
 }

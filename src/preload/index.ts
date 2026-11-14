@@ -22,6 +22,7 @@ const api: Api = {
   updateSettings: invoke('updateSettings'),
   chooseFolder: invoke('chooseFolder'),
   updateYtDlp: invoke('updateYtDlp'),
+  readClipboard: invoke('readClipboard'),
   onJobs: subscribe(JOBS_EVENT),
   onStatus: subscribe(STATUS_EVENT)
 }

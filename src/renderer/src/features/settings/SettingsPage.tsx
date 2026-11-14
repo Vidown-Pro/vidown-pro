@@ -160,6 +160,9 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
               ]}
             />
           </Row>
+          <Row title="Detect copied links" hint="When you switch to the app with a YouTube link copied, offer to add it.">
+            <Switch checked={s.watchClipboard} onCheckedChange={(watchClipboard) => save({ watchClipboard })} aria-label="Detect copied links" />
+          </Row>
           <Row title="Notifications" hint="When a download or playlist finishes or fails, while the app is in the background.">
             <Switch checked={s.notifications} onCheckedChange={(notifications) => save({ notifications })} aria-label="Notifications" />
           </Row>

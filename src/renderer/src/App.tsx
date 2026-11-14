@@ -4,6 +4,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { DownloadsPage } from '@/features/downloads/DownloadsPage'
 import { PlaylistChoiceDialog } from '@/features/add-url/PlaylistChoiceDialog'
+import { DropOverlay, useClipboardOffer, useLinkDrop } from '@/features/add-url/useLinkIntake'
 import { PreviewSheet, type PreviewRequest } from '@/features/preview/PreviewSheet'
 import { needsPlaylistChoice } from '@shared/url'
 import { Sidebar, type Page } from '@/features/shell/Sidebar'
@@ -35,6 +36,8 @@ function App(): React.JSX.Element {
   const [askChoice, setAskChoice] = useState<string | null>(null)
   const add = (url: string): void => (needsPlaylistChoice(url) ? setAskChoice(url) : setPreview({ url }))
   const theme = useResolvedTheme(state?.settings.theme)
+  useClipboardOffer(state?.settings.watchClipboard ?? false, state?.jobs.map((j) => j.url) ?? [], add)
+  const dragging = useLinkDrop(add)
 
   if (!state)
     return (
@@ -67,7 +70,8 @@ function App(): React.JSX.Element {
         }}
       />
       <PreviewSheet request={preview} settings={state.settings} onClose={() => setPreview(null)} />
-      <Toaster theme={theme} position="bottom-right" />
+      {dragging && <DropOverlay />}
+      <Toaster theme={theme} position="bottom-right" offset={{ bottom: 52, right: 16 }} />
     </TooltipProvider>
   )
 }
