@@ -327,6 +327,26 @@ describe('Scheduler pause / resume / cancel', () => {
     expect(removed).toEqual([job('j1').tempDir])
   })
 
+  it('cancelMany stops waiting jobs first, so no new downloads start mid-way', async () => {
+    // seen for real: "Cancel remaining" on 33 videos let freed slots start videos 06/07, left "starting"
+    await setup([1, 2, 3, 4, 5, 6].map((i) => mkJob(i)))
+    sched.tick()
+    expect(runs).toHaveLength(2)
+    await sched.cancelMany(['j1', 'j2', 'j3', 'j4', 'j5', 'j6'])
+    await settle()
+    expect(runs).toHaveLength(2) // nothing else was started
+    expect([1, 2, 3, 4, 5, 6].map((i) => job(`j${i}`).status)).toEqual(Array(6).fill('cancelled'))
+  })
+
+  it('pauseMany pauses waiting jobs first, then the running ones', async () => {
+    await setup([1, 2, 3, 4].map((i) => mkJob(i)))
+    sched.tick()
+    await sched.pauseMany(['j1', 'j2', 'j3', 'j4'])
+    await settle()
+    expect(runs).toHaveLength(2)
+    expect([1, 2, 3, 4].map((i) => job(`j${i}`).status)).toEqual(Array(4).fill('paused'))
+  })
+
   it('move top and bottom', async () => {
     await setup([mkJob(1), mkJob(2), mkJob(3)], { maxConcurrent: 1 })
     sched.move('j3', 'top')

@@ -60,6 +60,11 @@ export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | nul
     return engine.groupAction(id as string, a as GroupAction)
   })
 
+  handle('checkPlaylist', (id) => {
+    check(typeof id === 'string' && engine.hasGroup(id), 'group')
+    return engine.checkPlaylist(id as string)
+  })
+
   handle('bulkAction', (a) => {
     check(BULK_ACTIONS.includes(a as BulkAction), 'action')
     return engine.bulkAction(a as BulkAction)

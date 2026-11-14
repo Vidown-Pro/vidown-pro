@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { optionsKey } from '@shared/presets'
-import type { AddRequest, Group, Job, JobStatus, Preview, Settings } from '@shared/types'
+import type { AddRequest, Group, Job, JobStatus, PlaylistPreview, Preview, Settings } from '@shared/types'
 
 const ILLEGAL = /[<>:"/\\|?*\x00-\x1f]/g // eslint-disable-line no-control-regex
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i
@@ -16,13 +16,21 @@ const PLAIN = '%(title)s.%(ext)s'
 /** The file name a job will get (before yt-dlp's own sanitizing), for spotting clashes. */
 const fileName = (template: string, title: string): string => template.replace('%(title)s', title.trim()).toLocaleLowerCase()
 
+/** Playlist videos to queue on "Check for new videos": not in this playlist's list (any status), not downloaded elsewhere. */
+export function newPlaylistKeys(preview: PlaylistPreview, groupJobs: Job[], allJobs: Job[]): string[] {
+  const known = new Set([...groupJobs.map((j) => j.key), ...allJobs.filter((j) => j.status === 'completed').map((j) => j.key)])
+  return preview.entries.filter((e) => !known.has(e.key)).map((e) => e.key)
+}
+
+/** `target` adds a playlist's videos to an existing group (and its folder) instead of creating one. */
 export function buildJobs(
   preview: Preview,
   req: AddRequest,
   settings: Settings,
   existing: Job[],
   now: number,
-  newId: () => string
+  newId: () => string,
+  target?: { groupId: string; outDir: string }
 ): { jobs: Job[]; group?: Group; duplicates: number } {
   const wanted = optionsKey(req.options)
   const busy = new Set(existing.filter((j) => BUSY.includes(j.status) && optionsKey(j.options) === wanted).map((j) => j.key))
@@ -80,13 +88,15 @@ export function buildJobs(
     ...(preview.thumbnail !== undefined && { thumbnail: preview.thumbnail }),
     createdAt: now
   }
-  const outDir = settings.playlistSubfolder ? join(settings.downloadDir, sanitizeFolderName(preview.title)) : settings.downloadDir
+  const outDir =
+    target?.outDir ?? (settings.playlistSubfolder ? join(settings.downloadDir, sanitizeFolderName(preview.title)) : settings.downloadDir)
+  const groupId = target?.groupId ?? group.id
   const selected = req.selectedKeys ? new Set(req.selectedKeys) : null
   // "07 - Title": position in the whole playlist, so folders keep the playlist's order
   const width = Math.max(2, String(preview.entries.length).length)
   preview.entries.forEach((e, i) => {
     if (selected && !selected.has(e.key)) return
-    add(e, outDir, group.id, settings.numberPlaylistFiles ? `${String(i + 1).padStart(width, '0')} - ` : '')
+    add(e, outDir, groupId, settings.numberPlaylistFiles ? `${String(i + 1).padStart(width, '0')} - ` : '')
   })
-  return jobs.length ? { jobs, group, duplicates } : { jobs, duplicates }
+  return jobs.length && !target ? { jobs, group, duplicates } : { jobs, duplicates }
 }

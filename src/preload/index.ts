@@ -18,6 +18,7 @@ const api: Api = {
   addJobs: invoke('addJobs'),
   jobAction: invoke('jobAction'),
   groupAction: invoke('groupAction'),
+  checkPlaylist: invoke('checkPlaylist'),
   bulkAction: invoke('bulkAction'),
   updateSettings: invoke('updateSettings'),
   chooseFolder: invoke('chooseFolder'),

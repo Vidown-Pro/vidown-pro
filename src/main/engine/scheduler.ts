@@ -98,6 +98,22 @@ export class Scheduler {
     }
   }
 
+  /**
+   * Bulk pause/cancel: settle every waiting job first (synchronously), then stop the running ones in
+   * parallel. Doing them one by one let each freed slot start the next waiting job mid-loop.
+   */
+  async pauseMany(ids: string[]): Promise<void> {
+    const running = ids.filter((id) => this.runs.has(id))
+    for (const id of ids) if (!this.runs.has(id) && this.store.get(id)?.status === 'queued') this.store.update(id, { status: 'paused', retryAt: undefined })
+    await Promise.all(running.map((id) => this.pause(id)))
+  }
+
+  async cancelMany(ids: string[]): Promise<void> {
+    const running = ids.filter((id) => this.runs.has(id))
+    const idle = ids.filter((id) => !this.runs.has(id))
+    await Promise.all([...idle, ...running].map((id) => this.cancel(id)))
+  }
+
   replace(id: string): void {
     if (this.store.get(id)?.status !== 'completed') return
     this.store.update(id, { status: 'queued', forceOverwrite: true, alreadyExisted: false, error: undefined })

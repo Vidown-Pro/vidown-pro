@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, ListVideo, MoreHorizontal, Pause, Play, RotateCcw, Trash2, X } from 'lucide-react'
+import { ChevronRight, ListVideo, MoreHorizontal, Pause, Play, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import type { Group, GroupAction, Job } from '@shared/types'
 import { ProgressBar } from '@/components/ProgressBar'
@@ -15,6 +15,17 @@ const ACTIVE = new Set(['starting', 'downloading', 'processing', 'pausing'])
 
 function act(group: Group, a: GroupAction): void {
   window.api.groupAction(group.id, a).catch((e) => toast.error(errorMessage(e)))
+}
+
+async function checkForNew(group: Group): Promise<void> {
+  const id = toast.loading('Checking the playlist for new videos…')
+  try {
+    const { added } = await window.api.checkPlaylist(group.id)
+    if (added) toast.success(added === 1 ? 'Added 1 new video' : `Added ${added} new videos`, { id })
+    else toast.info('No new videos', { id })
+  } catch (e) {
+    toast.error(errorMessage(e), { id })
+  }
 }
 
 function Action({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }): React.JSX.Element {
@@ -96,6 +107,9 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => void checkForNew(group)}>
+                <RefreshCw /> Check for new videos
+              </DropdownMenuItem>
               <DropdownMenuItem disabled={allDone} onSelect={() => act(group, 'cancel')}>
                 <X /> Cancel remaining
               </DropdownMenuItem>

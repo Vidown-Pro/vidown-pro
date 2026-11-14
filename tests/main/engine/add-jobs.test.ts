@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { buildJobs, sanitizeFolderName } from '../../../src/main/engine/add-jobs'
+import { buildJobs, newPlaylistKeys, sanitizeFolderName } from '../../../src/main/engine/add-jobs'
 import { DEFAULT_OPTIONS, defaultSettings } from '@shared/presets'
 import type { PlaylistPreview, VideoPreview } from '@shared/types'
 import { mkJob } from '../../helpers/jobs'
@@ -144,6 +144,27 @@ describe('numbered playlist files (#4)', () => {
     const twins: PlaylistPreview = { ...playlist, entries: [{ key: 'Youtube:a', url: 'a', title: 'Intro' }, { key: 'Youtube:b', url: 'b', title: 'Intro' }] }
     const r = buildJobs(twins, { url: twins.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId)
     expect(r.jobs.map((j) => j.outputTemplate)).toEqual(['01 - %(title)s.%(ext)s', '02 - %(title)s.%(ext)s'])
+  })
+})
+
+describe('check for new videos (#3)', () => {
+  const groupJobs = [
+    mkJob(1, { key: 'Youtube:a', groupId: 'g', status: 'completed', outDir: 'D:\\V\\My_ list_' }),
+    mkJob(2, { key: 'Youtube:b', groupId: 'g', status: 'failed', outDir: 'D:\\V\\My_ list_' })
+  ]
+  it('a video is new if it is not in the playlist group (any status) and not downloaded elsewhere', () => {
+    const elsewhere = mkJob(9, { key: 'Youtube:c', status: 'completed' })
+    expect(newPlaylistKeys(playlist, groupJobs, [...groupJobs, elsewhere])).toEqual([])
+    expect(newPlaylistKeys(playlist, groupJobs, groupJobs)).toEqual(['Youtube:c'])
+  })
+  it('adds new videos to the existing playlist, its folder and numbering, without a new group', () => {
+    const r = buildJobs(playlist, { url: playlist.url, selectedKeys: ['Youtube:c'], options: DEFAULT_OPTIONS }, settings, groupJobs, 5, newId, {
+      groupId: 'g',
+      outDir: 'D:\\V\\My_ list_'
+    })
+    expect(r.group).toBeUndefined()
+    expect(r.jobs).toHaveLength(1)
+    expect(r.jobs[0]).toMatchObject({ key: 'Youtube:c', groupId: 'g', outDir: 'D:\\V\\My_ list_', outputTemplate: '03 - %(title)s.%(ext)s' })
   })
 })
 

@@ -18,6 +18,8 @@ export interface Api {
   addJobs(req: AddRequest): Promise<AddResult>
   jobAction(id: string, a: JobAction): Promise<void>
   groupAction(id: string, a: GroupAction): Promise<void>
+  /** re-fetch a playlist and queue only videos not seen before */
+  checkPlaylist(groupId: string): Promise<{ added: number }>
   bulkAction(a: BulkAction): Promise<void>
   updateSettings(patch: Partial<Settings>): Promise<Settings>
   chooseFolder(): Promise<string | null>

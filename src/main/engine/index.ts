@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import type { Api } from '@shared/ipc'
 import type { Job, JobStatus, Preview, StatusInfo } from '@shared/types'
 import { validateSettingsPatch } from '../validate'
-import { buildJobs } from './add-jobs'
+import { needsPlaylistChoice } from '@shared/url'
+import { buildJobs, newPlaylistKeys } from './add-jobs'
 import { fetchPreview } from './preview'
 import { checkMissingFiles, reconcile } from './recovery'
 import { Scheduler } from './scheduler'
@@ -162,22 +163,43 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       // 'open' / 'showInFolder' need Electron's shell and are handled in ipc.ts
     },
 
+    async checkPlaylist(id) {
+      const group = store.groups().find((g) => g.id === id)
+      const groupJobs = store.jobs().filter((j) => j.groupId === id).sort((a, b) => a.queueOrder - b.queueOrder)
+      if (!group || !groupJobs.length) throw new Error('This playlist has no videos left in the list.')
+      const r = await fetchPreview(tools, group.url, needsPlaylistChoice(group.url) ? 'playlist' : undefined)
+      if (!r.ok) throw new Error(r.error.message)
+      if (r.preview.kind !== 'playlist') throw new Error('This link no longer points to a playlist.')
+      const selectedKeys = newPlaylistKeys(r.preview, groupJobs, store.jobs())
+      if (!selectedKeys.length) return { added: 0 }
+      // same options and folder as the videos already queued from this playlist
+      const { options, outDir } = groupJobs[0]
+      const { jobs } = buildJobs(r.preview, { url: group.url, selectedKeys, options }, store.settings(), store.jobs(), Date.now(), randomUUID, { groupId: id, outDir })
+      if (jobs.length) store.add(jobs)
+      scheduler.tick()
+      return { added: jobs.length }
+    },
+
     async groupAction(id, a) {
       const jobs = store.jobs().filter((j) => j.groupId === id)
-      for (const j of jobs) {
-        if (a === 'pause') await scheduler.pause(j.id)
-        else if (a === 'resume') scheduler.resume(j.id)
-        else if (a === 'retry') scheduler.retry(j.id)
-        else if (a === 'cancel') await scheduler.cancel(j.id)
-        else if (a === 'remove' && !ACTIVE.includes(j.status)) await removeJob(j)
-      }
+      if (a === 'pause') await scheduler.pauseMany(jobs.map((j) => j.id))
+      else if (a === 'cancel') await scheduler.cancelMany(jobs.map((j) => j.id))
+      else
+        for (const j of jobs) {
+          if (a === 'resume') scheduler.resume(j.id)
+          else if (a === 'retry') scheduler.retry(j.id)
+          else if (a === 'remove' && !ACTIVE.includes(j.status)) await removeJob(j)
+        }
       if (a === 'remove' && !store.jobs().some((j) => j.groupId === id)) store.removeGroup(id)
     },
 
     async bulkAction(a) {
+      if (a === 'pauseAll') {
+        await scheduler.pauseMany(store.jobs().filter((j) => j.status === 'queued' || ACTIVE.includes(j.status)).map((j) => j.id))
+        return
+      }
       for (const j of store.jobs()) {
-        if (a === 'pauseAll' && (j.status === 'queued' || ACTIVE.includes(j.status))) await scheduler.pause(j.id)
-        else if (a === 'resumeAll' && (j.status === 'paused' || j.status === 'interrupted')) scheduler.resume(j.id)
+        if (a === 'resumeAll' && (j.status === 'paused' || j.status === 'interrupted')) scheduler.resume(j.id)
         else if (a === 'retryFailed' && j.status === 'failed') scheduler.retry(j.id)
       }
     },
