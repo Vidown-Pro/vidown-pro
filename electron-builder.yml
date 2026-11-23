@@ -13,7 +13,7 @@ files:
   - '!{electron.vite.config,vitest.config}.{js,ts,mjs,mts,cjs}'
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,.editorconfig,.gitattributes,components.json}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
-  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!tsconfig*' # tsconfig files and the TypeScript build cache
 asarUnpack:
   - resources/**
   - out/main/chunks/native-host-*.cjs # copied out by the app for the browser helper
