@@ -6,3 +6,4 @@ docs/
 
 # TypeScript build cache
 *.tsbuildinfo
+.eslintcache
