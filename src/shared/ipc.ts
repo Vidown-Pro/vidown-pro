@@ -28,6 +28,8 @@ export interface Api {
   captureDecide(id: string, d: CaptureDecision): Promise<void>
   /** when the browser extension last talked to the app */
   browserStatus(): Promise<{ seenAt?: number }>
+  /** opens the browser extension's folder in Explorer (for "Load unpacked"); returns its path */
+  openExtensionFolder(): Promise<string>
   jobAction(id: string, a: JobAction): Promise<void>
   groupAction(id: string, a: GroupAction): Promise<void>
   /** re-fetch a playlist and queue only videos not seen before */

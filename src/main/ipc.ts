@@ -4,6 +4,7 @@ import type { BulkAction, GroupAction, JobAction } from '@shared/types'
 import { isHttpUrl } from '@shared/url'
 import type { Capture } from './capture'
 import type { Engine } from './engine'
+import { extensionDir } from './paths'
 import { isValidOptions } from './validate'
 
 const JOB_ACTIONS: JobAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove', 'replace', 'open', 'showInFolder', 'moveTop', 'moveBottom']
@@ -85,6 +86,13 @@ export function registerIpc(engine: Engine, capture: Capture, windowAction: (a: 
   })
 
   handle('browserStatus', async () => ({ seenAt: capture.seenAt() }))
+
+  handle('openExtensionFolder', async () => {
+    const dir = extensionDir()
+    const err = await shell.openPath(dir)
+    if (err) throw new Error(err)
+    return dir
+  })
 
   handle('jobAction', async (id, a) => {
     check(typeof id === 'string' && engine.hasJob(id), 'job')

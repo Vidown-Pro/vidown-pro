@@ -38,7 +38,9 @@ try {
   const targets = [
     [join(root, 'build', 'icon.png'), 512], // electron-builder / installer
     [join(root, 'resources', 'icon.png'), 256], // window + taskbar icon
-    [join(root, 'src', 'renderer', 'src', 'assets', 'logo.png'), 128] // sidebar
+    [join(root, 'src', 'renderer', 'src', 'assets', 'logo.png'), 128], // sidebar
+    // browser extension (toolbar + extensions page)
+    ...[16, 32, 48, 128].map((n) => [join(root, 'extension', 'icons', `${n}.png`), n])
   ]
   for (const [file, size] of targets) {
     mkdirSync(dirname(file), { recursive: true })

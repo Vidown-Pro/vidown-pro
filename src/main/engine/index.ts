@@ -30,7 +30,7 @@ export interface EngineDeps {
   log(level: 'info' | 'warn' | 'error', msg: string, data?: unknown): void
 }
 export interface Engine
-  extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'windowAction' | 'onSettings' | 'captureInfo' | 'captureDecide' | 'browserStatus'> {
+  extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'windowAction' | 'onSettings' | 'captureInfo' | 'captureDecide' | 'browserStatus' | 'openExtensionFolder'> {
   activeCount(): number
   filePath(id: string): string | undefined
   hasJob(id: string): boolean

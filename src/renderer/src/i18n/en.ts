@@ -260,6 +260,26 @@ export const en = {
     connections_other: '{{count}} connections',
     oneConnection: "1 connection · can't resume"
   },
+  browser: {
+    section: 'Browser',
+    capture: 'Catch browser downloads',
+    captureHint: "Downloads you start in Chrome or Edge open in VIDown Pro first. The extension's toolbar button turns this off in one browser.",
+    extension: 'Browser extension',
+    connected: 'Connected · last used {{when}}',
+    notSetUp: 'Not set up yet. It takes a minute and is free.',
+    setUp: 'Set up {{browser}}',
+    setupTitle: 'Add VIDown Pro to {{browser}}',
+    setupIntro: 'The extension comes with the app. Load it once and it stays.',
+    step1: 'In {{browser}}, open this page (paste it into the address bar):',
+    copy: 'Copy',
+    copied: 'Copied',
+    step2Chrome: 'Turn on “Developer mode” (top right).',
+    step2Edge: 'Turn on “Developer mode” (on the left).',
+    step3: 'Click “Load unpacked” and choose this folder (it just opened in Explorer):',
+    openFolder: 'Open folder',
+    step4: 'Done. Download any file in the browser and VIDown Pro asks what to do with it.',
+    warningNote: '{{browser}} may warn about developer-mode extensions when it starts. That is normal for extensions added this way: choose to keep it.'
+  },
   capture: {
     title: 'VIDown Pro',
     close: 'Cancel this download',

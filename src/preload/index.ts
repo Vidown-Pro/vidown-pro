@@ -21,6 +21,7 @@ const api: Api = {
   captureInfo: invoke('captureInfo'),
   captureDecide: invoke('captureDecide'),
   browserStatus: invoke('browserStatus'),
+  openExtensionFolder: invoke('openExtensionFolder'),
   jobAction: invoke('jobAction'),
   groupAction: invoke('groupAction'),
   checkPlaylist: invoke('checkPlaylist'),

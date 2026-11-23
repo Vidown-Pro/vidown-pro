@@ -104,10 +104,17 @@ export function CaptureApp({ id }: { id: string }): React.JSX.Element {
       </div>
 
       <footer className="flex shrink-0 justify-end gap-2 border-t px-4 py-3">
-        <Button variant="outline" disabled={busy} onClick={() => void decide({ action: 'browser' })}>
+        <Button
+          variant="outline"
+          disabled={busy}
+          onClick={() => void decide({ action: 'browser' })}
+        >
           <Globe aria-hidden /> {t('capture.useBrowser')}
         </Button>
-        <Button disabled={!info || blocked || busy || !name.trim()} onClick={() => void decide({ action: 'download', name: name.trim(), outDir: folder })}>
+        <Button
+          disabled={!info || blocked || busy || !name.trim()}
+          onClick={() => void decide({ action: 'download', name: name.trim(), outDir: folder })}
+        >
           <Download aria-hidden /> {t('file.download')}
         </Button>
       </footer>

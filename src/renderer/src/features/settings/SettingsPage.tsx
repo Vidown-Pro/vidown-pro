@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { presetName } from '@/i18n'
+import { useBrowserSeen } from '@/lib/browser'
+import { BrowserSetupButtons } from './BrowserSetup'
 import { saveSettings } from '@/lib/store'
 import { cn, errorMessage } from '@/lib/utils'
 
@@ -58,10 +60,11 @@ function Segmented<T extends string | number>({ value, items, onChange, label }:
 }
 
 export function SettingsPage({ state }: { state: AppState }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const s = state.settings
   const tools = state.status.tools
   const [updating, setUpdating] = useState(false)
+  const seenAt = useBrowserSeen()
 
   const chooseFolder = async (key: 'downloadDir' | 'fileDownloadDir'): Promise<void> => {
     const dir = await window.api.chooseFolder()
@@ -168,6 +171,22 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
               onChange={(fileConnections) => save({ fileConnections })}
               items={[1, 2, 4, 8, 16].map((n) => ({ value: n, label: String(n) }))}
             />
+          </Row>
+        </Section>
+
+        <Section title={t('browser.section')}>
+          <Row title={t('browser.capture')} hint={t('browser.captureHint')}>
+            <Switch
+              checked={s.captureBrowserDownloads}
+              onCheckedChange={(captureBrowserDownloads) => save({ captureBrowserDownloads })}
+              aria-label={t('browser.capture')}
+            />
+          </Row>
+          <Row
+            title={t('browser.extension')}
+            hint={seenAt ? t('browser.connected', { when: new Date(seenAt).toLocaleString(i18n.language) }) : t('browser.notSetUp')}
+          >
+            <BrowserSetupButtons />
           </Row>
         </Section>
 
