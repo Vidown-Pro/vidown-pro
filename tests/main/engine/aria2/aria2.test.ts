@@ -1,7 +1,10 @@
+import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildAria2Args } from '../../../../src/main/engine/aria2/args'
 import { classifyAria2Error, EXPIRED } from '../../../../src/main/engine/aria2/errors'
-import { freePath, safeFileName } from '../../../../src/main/engine/aria2/files'
+import { claimPath, moveIntoPlace, safeFileName } from '../../../../src/main/engine/aria2/files'
 import { parseAria2Line } from '../../../../src/main/engine/aria2/output'
 import { nameFromDisposition, nameFromUrl } from '../../../../src/main/engine/aria2/probe'
 import type { FileInfo, Job, JobError } from '../../../../src/shared/types'
@@ -19,6 +22,8 @@ describe('buildAria2Args', () => {
     expect(a).toContain('--split=8')
     expect(a).toContain('--continue=true')
     expect(a).toContain('--allow-overwrite=false')
+    // pause kills aria2c, so progress must be saved all the time or resuming starts over
+    expect(a).toContain('--auto-save-interval=1')
     expect(a).toContain('--max-download-limit=512K')
     expect(a).toContain('--stop-with-process=42')
     expect(a).toContain(`--dir=${fileJob().tempDir}`)
@@ -128,9 +133,34 @@ describe('file names', () => {
   })
 
   it('never reuses an existing name', async () => {
-    const taken = new Set(['D:\\d\\a.zip', 'D:\\d\\a (1).zip'])
-    expect(await freePath('D:\\d', 'a.zip', async (p) => taken.has(p))).toBe('D:\\d\\a (2).zip')
-    expect(await freePath('D:\\d', 'b.zip', async (p) => taken.has(p))).toBe('D:\\d\\b.zip')
+    const d = await mkdtemp(join(tmpdir(), 'ytd-claim-'))
+    await writeFile(join(d, 'a.zip'), 'x')
+    await writeFile(join(d, 'a (1).zip'), 'x')
+    expect(await claimPath(d, 'a.zip')).toBe(join(d, 'a (2).zip'))
+    expect(await claimPath(d, 'b.zip')).toBe(join(d, 'b.zip'))
+  })
+
+  it('gives different names to downloads that finish at the same moment', async () => {
+    const d = await mkdtemp(join(tmpdir(), 'ytd-claim-'))
+    const paths = await Promise.all(Array.from({ length: 8 }, () => claimPath(d, 'same.zip')))
+    expect(new Set(paths).size).toBe(8)
+  })
+
+  it('moves two same-named files at once without losing either', async () => {
+    const d = await mkdtemp(join(tmpdir(), 'ytd-move-'))
+    const from = ['one', 'two', 'three'].map((n) => join(d, `${n}.part`))
+    await Promise.all(from.map((f, i) => writeFile(f, `content ${i}`)))
+    const to = await Promise.all(from.map((f) => moveIntoPlace(f, join(d, 'out'), 'report.zip')))
+    expect(new Set(to).size).toBe(3)
+    const saved = await Promise.all(to.map((p) => readFile(p, 'utf8')))
+    expect(saved.sort()).toEqual(['content 0', 'content 1', 'content 2'])
+    expect(await readdir(join(d, 'out'))).toHaveLength(3)
+  })
+
+  it('leaves no empty placeholder when the move fails', async () => {
+    const d = await mkdtemp(join(tmpdir(), 'ytd-move-'))
+    await expect(moveIntoPlace(join(d, 'missing.part'), join(d, 'out'), 'x.zip')).rejects.toThrow()
+    expect(await readdir(join(d, 'out'))).toEqual([])
   })
 
   it('reads names from headers and links', () => {

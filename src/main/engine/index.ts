@@ -201,7 +201,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       if (!hit) throw new Error('Link expired — add it again.')
       const s = store.settings()
       const name = safeFileName(req.name)
-      const key = `file:${req.url.split(/[?#]/)[0]}`
+      const key = `file:${req.url.split('#')[0]}` // the query matters: dl.php?id=1 and ?id=2 are different files
       const id = randomUUID()
       const busy = store.jobs().some((j) => j.key === key && j.status !== 'completed' && j.status !== 'cancelled')
       const job: Job = {

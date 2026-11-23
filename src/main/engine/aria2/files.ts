@@ -1,4 +1,4 @@
-import { copyFile, mkdir, rename, stat, unlink } from 'node:fs/promises'
+import { copyFile, mkdir, open, rename, unlink } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 
 const ILLEGAL = /[<>:"/\\|?*\x00-\x1f]/g // eslint-disable-line no-control-regex
@@ -15,25 +15,24 @@ export function safeFileName(name: string): string {
   return RESERVED.test(s) ? `_${s}` : s
 }
 
-/** `name`, or `name (1).ext`, `name (2).ext`… — the first that doesn't exist yet. Never overwrites. */
-export async function freePath(
-  dir: string,
-  name: string,
-  exists: (p: string) => Promise<boolean>
-): Promise<string> {
+/**
+ * Creates an empty file at `name`, or `name (1).ext`, `name (2).ext`… — the first that doesn't exist yet,
+ * and returns its path. Creating it is the check ("wx" fails if it exists), so two downloads finishing
+ * together can never get the same name.
+ */
+export async function claimPath(dir: string, name: string): Promise<string> {
   const ext = extname(name)
   const base = name.slice(0, name.length - ext.length)
   for (let i = 0; ; i++) {
     const p = join(dir, i ? `${base} (${i})${ext}` : name)
-    if (!(await exists(p))) return p
+    try {
+      await (await open(p, 'wx')).close()
+      return p
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
+    }
   }
 }
-
-const exists = (p: string): Promise<boolean> =>
-  stat(p).then(
-    () => true,
-    () => false
-  )
 
 /** Moves a finished download from its temp folder into `outDir`; returns where it ended up. */
 export async function moveIntoPlace(
@@ -42,13 +41,19 @@ export async function moveIntoPlace(
   name: string
 ): Promise<string> {
   await mkdir(outDir, { recursive: true })
-  const target = await freePath(outDir, name, exists)
+  const target = await claimPath(outDir, name)
   try {
+    // replaces the empty placeholder we just made (rename replaces an existing file on Windows)
     await rename(tempFile, target)
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
-    await copyFile(tempFile, target) // another drive
-    await unlink(tempFile)
+    try {
+      if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e
+      await copyFile(tempFile, target) // another drive
+      await unlink(tempFile)
+    } catch (e2) {
+      await unlink(target).catch(() => {}) // don't leave an empty file behind
+      throw e2
+    }
   }
   return target
 }

@@ -18,7 +18,14 @@ interface FakeRun {
 
 const P = (o: object): string => '@@P ' + JSON.stringify(o)
 const prog = (downloaded: number, extra: object = {}): string =>
-  P({ status: 'downloading', downloaded_bytes: downloaded, total_bytes: 1000, speed: 10, eta: 5, ...extra })
+  P({
+    status: 'downloading',
+    downloaded_bytes: downloaded,
+    total_bytes: 1000,
+    speed: 10,
+    eta: 5,
+    ...extra
+  })
 
 let store: JobStore
 let sched: Scheduler
@@ -29,7 +36,10 @@ let files: Map<string, { size: number; mtimeMs: number }>
 let removed: string[]
 let notes: [string, string][]
 
-async function setup(jobs: Job[], settings: { maxConcurrent?: number; autoRetries?: number } = {}): Promise<void> {
+async function setup(
+  jobs: Job[],
+  settings: { maxConcurrent?: number; autoRetries?: number } = {}
+): Promise<void> {
   const dir = await mkdtemp(join(tmpdir(), 'ytd-sched-'))
   store = await JobStore.load(dir, 'D:\\V')
   store.setSettings({ maxConcurrent: 2, autoRetries: 3, ...settings })
@@ -80,7 +90,11 @@ beforeEach(() => {
 
 describe('Scheduler starting', () => {
   it('starts up to maxConcurrent in queueOrder', async () => {
-    await setup([mkJob(3, { queueOrder: 3 }), mkJob(1, { queueOrder: 1 }), mkJob(2, { queueOrder: 2 })])
+    await setup([
+      mkJob(3, { queueOrder: 3 }),
+      mkJob(1, { queueOrder: 1 }),
+      mkJob(2, { queueOrder: 2 })
+    ])
     sched.tick()
     expect(runs.map((r) => r.job.id)).toEqual(['j1', 'j2'])
     expect(job('j1')).toMatchObject({ status: 'starting', pid: 1001, startedAt: 10_000 })
@@ -88,16 +102,45 @@ describe('Scheduler starting', () => {
     expect(sched.activeCount()).toBe(2)
   })
 
+  it('file downloads have their own slots, so they do not wait behind videos', async () => {
+    const f = (i: number): Job =>
+      mkJob(i, { key: `file:${i}`, file: { name: `f${i}.zip`, resumable: true, connections: 8 } })
+    // two videos fill the video slots; a third video waits; the file was added last
+    await setup([mkJob(1), mkJob(2), mkJob(3), f(4)])
+    sched.tick()
+    expect(runs.map((r) => r.job.id).sort()).toEqual(['j1', 'j2', 'j4'])
+    expect(job('j3').status).toBe('queued')
+  })
+
+  it('at most FILE_SLOTS files run at once, in queue order', async () => {
+    const f = (i: number): Job =>
+      mkJob(i, { key: `file:${i}`, file: { name: `f${i}.zip`, resumable: true, connections: 8 } })
+    await setup([f(1), f(2), f(3), f(4), f(5)])
+    sched.tick()
+    expect(runs.map((r) => r.job.id)).toEqual(['j1', 'j2', 'j3'])
+    runs[0].exit(1, ['errorCode=22 status=403'])
+    await settle()
+    expect(runs.map((r) => r.job.id)).toEqual(['j1', 'j2', 'j3', 'j4'])
+  })
+
   it('a job whose process cannot even start fails and frees its slot', async () => {
     // review: a synchronous throw in start() left the job "starting" forever, holding a slot
     await setup([mkJob(1), mkJob(2)], { maxConcurrent: 1 })
-    const realStart = (sched as unknown as { deps: { start: (...a: unknown[]) => unknown } }).deps.start
-    ;(sched as unknown as { deps: { start: (...a: unknown[]) => unknown } }).deps.start = (job, onLine) => {
-      if ((job as { id: string }).id === 'j1') throw new TypeError('The "args[44]" argument must be of type string. Received undefined')
+    const realStart = (sched as unknown as { deps: { start: (...a: unknown[]) => unknown } }).deps
+      .start
+    ;(sched as unknown as { deps: { start: (...a: unknown[]) => unknown } }).deps.start = (
+      job,
+      onLine
+    ) => {
+      if ((job as { id: string }).id === 'j1')
+        throw new TypeError('The "args[44]" argument must be of type string. Received undefined')
       return realStart(job, onLine)
     }
     sched.tick()
-    expect(job('j1')).toMatchObject({ status: 'failed', error: { kind: 'unknown', message: 'Could not start the download.' } })
+    expect(job('j1')).toMatchObject({
+      status: 'failed',
+      error: { kind: 'unknown', message: 'Could not start the download.' }
+    })
     expect(job('j2').status).toBe('starting')
   })
 
@@ -175,7 +218,10 @@ describe('Scheduler completion', () => {
     runs[0].out('@@FILE X')
     runs[0].exit(0)
     await settle()
-    expect(job('j1')).toMatchObject({ status: 'failed', error: { kind: 'unknown', message: 'Finished but the output file is missing.' } })
+    expect(job('j1')).toMatchObject({
+      status: 'failed',
+      error: { kind: 'unknown', message: 'Finished but the output file is missing.' }
+    })
   })
 
   it('an empty output file is a failure', async () => {
@@ -190,7 +236,10 @@ describe('Scheduler completion', () => {
 
   it('refuses a file another video owns and keeps its own partial files', async () => {
     // review Critical #1: job 2 was marked Completed with job 1's file and its own download deleted
-    await setup([mkJob(1, { status: 'completed', filePath: 'D:\\V\\Song.mkv', key: 'Youtube:one' }), mkJob(2, { key: 'Youtube:two' })])
+    await setup([
+      mkJob(1, { status: 'completed', filePath: 'D:\\V\\Song.mkv', key: 'Youtube:one' }),
+      mkJob(2, { key: 'Youtube:two' })
+    ])
     sched.tick()
     files.set('d:\\v\\song.mkv', { size: 10, mtimeMs: clock })
     runs[0].out('@@FILE d:\\v\\song.mkv')
@@ -384,7 +433,9 @@ describe('Scheduler pause / resume / cancel', () => {
     // review minor #7: a hung kill kept the app from ever quitting
     await setup([mkJob(1)])
     sched.tick()
-    ;(sched as unknown as { runs: Map<string, { handle: { kill: () => Promise<void> } }> }).runs.get('j1')!.handle.kill = async () => {}
+    ;(
+      sched as unknown as { runs: Map<string, { handle: { kill: () => Promise<void> } }> }
+    ).runs.get('j1')!.handle.kill = async () => {}
     const flushed = vi.spyOn(store, 'flush')
     await sched.shutdown(20)
     expect(flushed).toHaveBeenCalled()
@@ -449,7 +500,12 @@ describe('Scheduler failures', () => {
     sched.tick()
     runs[0].exit(1, NET)
     await settle()
-    expect(job('j1')).toMatchObject({ status: 'queued', attempts: 1, retryAt: 25_000, error: { kind: 'network' } })
+    expect(job('j1')).toMatchObject({
+      status: 'queued',
+      attempts: 1,
+      retryAt: 25_000,
+      error: { kind: 'network' }
+    })
     sched.tick()
     expect(runs).toHaveLength(1)
     clock += 15_000
@@ -482,7 +538,12 @@ describe('Scheduler failures', () => {
     sched.tick()
     runs[0].exit(1, FORBIDDEN)
     await settle()
-    expect(job('j1')).toMatchObject({ status: 'queued', attempts: 1, retryAt: 25_000, error: { kind: 'outdated' } })
+    expect(job('j1')).toMatchObject({
+      status: 'queued',
+      attempts: 1,
+      retryAt: 25_000,
+      error: { kind: 'outdated' }
+    })
     clock = 25_000
     sched.tick()
     runs[1].exit(1, FORBIDDEN)
@@ -495,7 +556,11 @@ describe('Scheduler failures', () => {
     sched.tick()
     runs[0].exit(1, ['ERROR: [youtube] v1: This video is unavailable'])
     await settle()
-    expect(job('j1')).toMatchObject({ status: 'failed', attempts: 0, error: { kind: 'unavailable' } })
+    expect(job('j1')).toMatchObject({
+      status: 'failed',
+      attempts: 0,
+      error: { kind: 'unavailable' }
+    })
   })
 
   it('retry resets attempts and requeues', async () => {

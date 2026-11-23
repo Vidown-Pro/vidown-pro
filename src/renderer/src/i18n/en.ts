@@ -208,7 +208,7 @@ export const en = {
     simultaneous: 'Simultaneous downloads',
     simultaneousHint: "More than 2–3 at once can make YouTube ask whether you're a bot.",
     speed: 'Speed limit',
-    speedHint: 'Total for all downloads, shared between them. Applies to downloads that start or resume after a change.',
+    speedHint: 'Videos share this total between them. Files download in their own slots and each gets the same share. Applies to downloads that start or resume after a change.',
     unlimited: 'Unlimited',
     playlistFolders: 'Playlist folders',
     playlistFoldersHint: 'Save each playlist in its own folder.',

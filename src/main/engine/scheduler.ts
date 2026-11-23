@@ -17,6 +17,8 @@ export interface SchedulerDeps {
 }
 
 export const RETRY_DELAYS_MS = [15_000, 60_000, 240_000]
+/** Files get their own slots: a browser download must not wait behind a long playlist. */
+export const FILE_SLOTS = 3
 const ACTIVE: JobStatus[] = ['starting', 'downloading', 'processing', 'pausing']
 const PAUSED: JobStatus[] = ['paused', 'interrupted']
 const RETRYABLE: JobStatus[] = ['paused', 'interrupted', 'failed', 'cancelled']
@@ -54,15 +56,19 @@ export class Scheduler {
 
   tick(): void {
     if (this.stopped || this.held || !this.deps.isOnline()) return
-    let free = this.store.settings().maxConcurrent - this.activeCount()
+    const active = this.store.jobs().filter((j) => ACTIVE.includes(j.status))
+    const free = {
+      video: this.store.settings().maxConcurrent - active.filter((j) => !j.file).length,
+      file: FILE_SLOTS - active.filter((j) => j.file).length
+    }
     const now = this.now()
     const ready = this.store
       .jobs()
       .filter((j) => j.status === 'queued' && (!j.retryAt || j.retryAt <= now))
       .sort((a, b) => a.queueOrder - b.queueOrder)
     for (const j of ready) {
-      if (free <= 0) break
-      if (this.startJob(j)) free--
+      const kind = j.file ? 'file' : 'video'
+      if (free[kind] > 0 && this.startJob(j)) free[kind]--
     }
   }
 
@@ -106,7 +112,9 @@ export class Scheduler {
   /** Banner "Resume all": the interrupted downloads go back first, ahead of everything waiting. */
   resumeInterrupted(): void {
     const jobs = this.store.jobs()
-    const interrupted = jobs.filter((j) => j.status === 'interrupted').sort((a, b) => a.queueOrder - b.queueOrder)
+    const interrupted = jobs
+      .filter((j) => j.status === 'interrupted')
+      .sort((a, b) => a.queueOrder - b.queueOrder)
     const first = Math.min(...jobs.map((j) => j.queueOrder)) - interrupted.length
     interrupted.forEach((j, i) => this.requeue(j.id, { queueOrder: first + i }, PAUSED))
     this.release()
@@ -114,7 +122,8 @@ export class Scheduler {
 
   /** Banner dismissed: they become ordinary paused downloads, so the banner doesn't come back. */
   keepInterrupted(): void {
-    for (const j of this.store.jobs()) if (j.status === 'interrupted') this.store.update(j.id, { status: 'paused' })
+    for (const j of this.store.jobs())
+      if (j.status === 'interrupted') this.store.update(j.id, { status: 'paused' })
     this.release()
   }
 
@@ -138,7 +147,9 @@ export class Scheduler {
    */
   async pauseMany(ids: string[]): Promise<void> {
     const running = ids.filter((id) => this.runs.has(id))
-    for (const id of ids) if (!this.runs.has(id) && this.store.get(id)?.status === 'queued') this.store.update(id, { status: 'paused', retryAt: undefined })
+    for (const id of ids)
+      if (!this.runs.has(id) && this.store.get(id)?.status === 'queued')
+        this.store.update(id, { status: 'paused', retryAt: undefined })
     await Promise.all(running.map((id) => this.pause(id)))
   }
 
@@ -150,13 +161,20 @@ export class Scheduler {
 
   replace(id: string): void {
     if (this.store.get(id)?.status !== 'completed') return
-    this.store.update(id, { status: 'queued', forceOverwrite: true, alreadyExisted: false, error: undefined })
+    this.store.update(id, {
+      status: 'queued',
+      forceOverwrite: true,
+      alreadyExisted: false,
+      error: undefined
+    })
     this.release()
   }
 
   move(id: string, to: 'top' | 'bottom'): void {
     const orders = this.store.jobs().map((j) => j.queueOrder)
-    this.store.update(id, { queueOrder: to === 'top' ? Math.min(...orders) - 1 : Math.max(...orders) + 1 })
+    this.store.update(id, {
+      queueOrder: to === 'top' ? Math.min(...orders) - 1 : Math.max(...orders) + 1
+    })
     this.tick()
   }
 
@@ -181,7 +199,13 @@ export class Scheduler {
   private requeue(id: string, extra: Partial<Job>, allowed: JobStatus[]): void {
     const job = this.store.get(id)
     if (!job || !allowed.includes(job.status)) return
-    this.store.update(id, { status: 'queued', error: undefined, retryAt: undefined, restartedFromZero: false, ...extra })
+    this.store.update(id, {
+      status: 'queued',
+      error: undefined,
+      retryAt: undefined,
+      restartedFromZero: false,
+      ...extra
+    })
   }
 
   /** false when the process could not be started (the job is failed instead) */
@@ -191,7 +215,12 @@ export class Scheduler {
       startedAt: this.now(),
       error: undefined,
       retryAt: undefined,
-      progress: job.progress && { ...job.progress, stage: undefined, speed: undefined, eta: undefined }
+      progress: job.progress && {
+        ...job.progress,
+        stage: undefined,
+        speed: undefined,
+        eta: undefined
+      }
     })
     const state = {
       parts: job.formatId ? job.formatId.split('+').length : 1,
@@ -203,7 +232,11 @@ export class Scheduler {
       state.handle = this.deps.start(started, (line) => this.onLine(job.id, state, line))
     } catch (e) {
       // e.g. spawn rejecting a bad argument: fail now instead of holding a slot forever
-      this.fail(started, { kind: 'unknown', message: 'Could not start the download.', details: String(e) }, {})
+      this.fail(
+        started,
+        { kind: 'unknown', message: 'Could not start the download.', details: String(e) },
+        {}
+      )
       return false
     }
     this.runs.set(job.id, state)
@@ -230,7 +263,12 @@ export class Scheduler {
         if (stopping) break
         this.store.update(id, {
           status: 'processing',
-          progress: { downloaded: job.progress?.downloaded ?? 0, total: job.progress?.total, totalIsEstimate: false, stage: stageForPostprocessor(ev.name) }
+          progress: {
+            downloaded: job.progress?.downloaded ?? 0,
+            total: job.progress?.total,
+            totalIsEstimate: false,
+            stage: stageForPostprocessor(ev.name)
+          }
         })
         break
       case 'progress': {
@@ -265,7 +303,10 @@ export class Scheduler {
     this.intents.delete(id)
     const job = this.store.get(id)
     if (job) {
-      const base: Partial<Job> = { pid: undefined, progress: job.progress && { ...job.progress, speed: undefined, eta: undefined } }
+      const base: Partial<Job> = {
+        pid: undefined,
+        progress: job.progress && { ...job.progress, speed: undefined, eta: undefined }
+      }
       if (intent === 'pause') this.store.update(id, { ...base, status: 'paused' })
       else if (intent === 'shutdown') this.store.update(id, { ...base, status: 'interrupted' })
       else if (intent === 'cancel') {
@@ -279,15 +320,31 @@ export class Scheduler {
 
   private async complete(job: Job, st: RunState, base: Partial<Job>): Promise<void> {
     const path = st.filePath // only this run's @@FILE counts, never a path from an earlier run
-    const owner = path && this.store.jobs().find((j) => j.key !== job.key && j.filePath?.toLowerCase() === path.toLowerCase())
+    const owner =
+      path &&
+      this.store
+        .jobs()
+        .find((j) => j.key !== job.key && j.filePath?.toLowerCase() === path.toLowerCase())
     if (owner) {
       // yt-dlp saw another video's file with the same name and skipped; keep our partial files
-      this.fail(job, { kind: 'unknown', message: `Another video with the same name is already saved there (“${owner.title}”).`, details: path }, base)
+      this.fail(
+        job,
+        {
+          kind: 'unknown',
+          message: `Another video with the same name is already saved there (“${owner.title}”).`,
+          details: path
+        },
+        base
+      )
       return
     }
     const stat = path ? await this.deps.statFile(path) : null
     if (!path || !stat || stat.size <= 0) {
-      this.fail(job, { kind: 'unknown', message: 'Finished but the output file is missing.', details: '' }, base)
+      this.fail(
+        job,
+        { kind: 'unknown', message: 'Finished but the output file is missing.', details: '' },
+        base
+      )
       return
     }
     const done = this.store.update(job.id, {
@@ -310,17 +367,28 @@ export class Scheduler {
   /** A single video notifies on its own; a playlist once, when its last video is done (failed or not). */
   private notifyDone(job: Job): void {
     if (!job.groupId) this.deps.notify(job.status === 'completed' ? 'completed' : 'failed', job)
-    else if (this.store.jobs().every((j) => j.groupId !== job.groupId || TERMINAL.includes(j.status))) this.deps.notify('playlistCompleted', job)
+    else if (
+      this.store.jobs().every((j) => j.groupId !== job.groupId || TERMINAL.includes(j.status))
+    )
+      this.deps.notify('playlistCompleted', job)
   }
 
   private fail(job: Job, error: JobError, base: Partial<Job>): void {
     const limit = this.store.settings().autoRetries
     // YouTube sometimes refuses one request (403) and serves it on the next try, so "outdated" gets one retry
-    const retryable = (error.kind === 'network' && job.attempts < limit) || (error.kind === 'outdated' && job.attempts < Math.min(1, limit))
+    const retryable =
+      (error.kind === 'network' && job.attempts < limit) ||
+      (error.kind === 'outdated' && job.attempts < Math.min(1, limit))
     if (retryable) {
       const attempts = job.attempts + 1
       const delay = RETRY_DELAYS_MS[Math.min(attempts, RETRY_DELAYS_MS.length) - 1]
-      this.store.update(job.id, { ...base, status: 'queued', attempts, retryAt: this.now() + delay, error })
+      this.store.update(job.id, {
+        ...base,
+        status: 'queued',
+        attempts,
+        retryAt: this.now() + delay,
+        error
+      })
       return
     }
     this.notifyDone(this.store.update(job.id, { ...base, status: 'failed', error }))

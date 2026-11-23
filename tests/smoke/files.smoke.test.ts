@@ -8,8 +8,10 @@ import { createEngine, type Engine } from '../../src/main/engine'
 import type { Job } from '../../src/shared/types'
 
 const SIZE = 3 * 1024 * 1024
-const data = Buffer.alloc(SIZE)
-for (let i = 0; i < SIZE; i++) data[i] = (i * 31) & 0xff
+const pattern = (n: number): Buffer => Buffer.from(Array.from({ length: n }, (_, i) => (i * 31) & 0xff))
+const data = pattern(SIZE)
+// big enough that a restart from zero is obvious: ~1.3 MB/s throttled, so a few seconds in is several MB
+const big = pattern(12 * 1024 * 1024)
 let server: Server
 let base = ''
 let dir = ''
@@ -23,24 +25,25 @@ beforeAll(async () => {
     if (path === '/403') return void res.writeHead(403).end()
     if (path === '/page')
       return void res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html></html>')
+    const body = path === '/resume.zip' ? big : data
     const ranged = path !== '/norange'
     const m = ranged ? /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '') : null
     const start = m ? Number(m[1]) : 0
-    const end = m && m[2] ? Number(m[2]) : SIZE - 1
+    const end = m && m[2] ? Number(m[2]) : body.length - 1
     const headers: Record<string, string | number> = {
       'Content-Type': 'application/zip',
       'Content-Disposition': 'attachment; filename="report final.zip"',
       'Content-Length': end - start + 1,
       ...(ranged && { 'Accept-Ranges': 'bytes' })
     }
-    if (m) res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${SIZE}` })
+    if (m) res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${body.length}` })
     else res.writeHead(200, headers)
     let pos = start
     const step = (): void => {
       if (res.destroyed) return
       if (pos > end) return void res.end()
       const n = Math.min(slow ? 8 * 1024 : 32 * 1024, end - pos + 1)
-      res.write(data.subarray(pos, pos + n))
+      res.write(body.subarray(pos, pos + n))
       pos += n
       setTimeout(step, slow ? 50 : 0)
     }
@@ -123,17 +126,19 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
   it('pauses and resumes from where it stopped', async () => {
     slow = true
     const job = await add('/resume.zip', 'resume.zip')
-    await waitFor(job.id, (j) => (j.progress?.downloaded ?? 0) > 256 * 1024)
+    await waitFor(job.id, (j) => (j.progress?.downloaded ?? 0) > 4 * 1024 * 1024)
     await engine.jobAction(job.id, 'pause')
     const paused = await waitFor(job.id, (j) => j.status === 'paused')
+    const before = paused.progress!.downloaded
     expect(await readdir(job.tempDir)).toEqual(expect.arrayContaining(['resume.zip.aria2']))
+    await engine.jobAction(job.id, 'resume') // still throttled, so the first progress line is seen
+    // either it carries on past where it stopped, or the app notices it went back to the start
+    const resumed = await waitFor(job.id, (j) => !!j.restartedFromZero || (j.progress?.downloaded ?? 0) > before + 512 * 1024)
+    expect(resumed.restartedFromZero, `stopped at ${before} bytes, then restarted`).toBeFalsy()
     slow = false
-    await engine.jobAction(job.id, 'resume')
     const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
     expect(done.status).toBe('completed')
-    expect(done.restartedFromZero).toBeFalsy()
-    expect(paused.progress!.downloaded).toBeGreaterThan(0)
-    expect((await readFile(done.filePath!)).equals(data)).toBe(true)
+    expect((await readFile(done.filePath!)).equals(big)).toBe(true)
   })
 
   it('downloads from a server without resume support (one connection)', async () => {

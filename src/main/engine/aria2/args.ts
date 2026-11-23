@@ -24,6 +24,8 @@ export function buildAria2Args(job: Job, ctx: Aria2Ctx = {}): string[] {
     '--file-allocation=none',
     '--human-readable=false',
     '--summary-interval=1',
+    // pausing kills aria2c, which would lose up to a minute of progress at its default of 60 s
+    '--auto-save-interval=1',
     '--console-log-level=warn',
     '--enable-color=false',
     '--max-tries=3',
