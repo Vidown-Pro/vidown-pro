@@ -2,6 +2,7 @@ node_modules
 out
 dist
 resources/bin/
+docs/
 
 # TypeScript build cache
 *.tsbuildinfo

@@ -5,6 +5,7 @@
   "description": "Desktop downloader for YouTube videos and playlists, built on yt-dlp",
   "main": "./out/main/index.js",
   "author": "cl0ny070",
+  "license": "MIT",
   "private": true,
   "scripts": {
     "format": "prettier --write .",

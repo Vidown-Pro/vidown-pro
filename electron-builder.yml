@@ -7,9 +7,11 @@ files:
   # only the built app goes into app.asar; the tools ship next to it via extraResources
   - '!resources/bin/**'
   - '!resources/logo.png'
-  - '!{src,tests,scripts,docs,extension,.vscode}/**'
+  - '!{src,tests,scripts,docs,extension}/**'
+  - '!.*/**' # hidden folders: .git, editor and tool folders
+  - '!*.md' # README and any other notes
   - '!{electron.vite.config,vitest.config}.{js,ts,mjs,mts,cjs}'
-  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,.editorconfig,.gitattributes,README.md,components.json}'
+  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,.editorconfig,.gitattributes,components.json}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
