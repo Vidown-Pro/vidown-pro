@@ -27,3 +27,27 @@ export function needsPlaylistChoice(url: string): boolean {
     return false
   }
 }
+
+// Common downloadable file types: a copied link ending in one of these is offered as a file download.
+const FILE_EXTS = new Set(
+  (
+    'exe msi msix appx apk zip rar 7z tar gz tgz bz2 xz iso img dmg bin ' +
+    'pdf doc docx xls xlsx ppt pptx odt ods txt csv rtf epub ' +
+    'jpg jpeg png gif webp bmp tif tiff svg heic psd ' +
+    'mp3 wav flac m4a aac ogg opus wma mp4 mkv avi mov webm wmv m4v ttf otf woff woff2'
+  ).split(' ')
+)
+
+/** The link's path ends in a known file extension, e.g. ".../setup.exe" or ".../photo.jpg?x=1". */
+export function looksLikeFileUrl(url: string): boolean {
+  if (!isHttpUrl(url) || isYouTubeUrl(url)) return false
+  const name = new URL(url).pathname.split('/').pop() ?? ''
+  const dot = name.lastIndexOf('.')
+  return dot > 0 && FILE_EXTS.has(name.slice(dot + 1).toLowerCase())
+}
+
+/** The extension of a file name, lowercase, without the dot ("" when there's none). */
+export function fileExt(name: string): string {
+  const dot = name.lastIndexOf('.')
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
+}

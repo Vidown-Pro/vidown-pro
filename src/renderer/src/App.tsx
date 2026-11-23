@@ -8,7 +8,8 @@ import { DownloadsPage } from '@/features/downloads/DownloadsPage'
 import { PlaylistChoiceDialog } from '@/features/add-url/PlaylistChoiceDialog'
 import { DropOverlay, useClipboardOffer, useLinkDrop } from '@/features/add-url/useLinkIntake'
 import { PreviewSheet, type PreviewRequest } from '@/features/preview/PreviewSheet'
-import { needsPlaylistChoice } from '@shared/url'
+import { FileDialog } from '@/features/files/FileDialog'
+import { isYouTubeUrl, needsPlaylistChoice } from '@shared/url'
 import { Sidebar, type Page } from '@/features/shell/Sidebar'
 import { StatusBar } from '@/features/shell/StatusBar'
 import { SettingsPage } from '@/features/settings/SettingsPage'
@@ -24,7 +25,13 @@ function App(): React.JSX.Element {
   const [page, setPage] = useState<Page>('downloads')
   const [preview, setPreview] = useState<PreviewRequest | null>(null)
   const [askChoice, setAskChoice] = useState<string | null>(null)
-  const add = (url: string): void => (needsPlaylistChoice(url) ? setAskChoice(url) : setPreview({ url }))
+  const [fileUrl, setFileUrl] = useState<string | null>(null)
+  // YouTube links get the video preview; anything else is checked as a file first (a web page falls back to the preview)
+  const add = (url: string): void => {
+    if (!isYouTubeUrl(url)) setFileUrl(url)
+    else if (needsPlaylistChoice(url)) setAskChoice(url)
+    else setPreview({ url })
+  }
   const theme = useResolvedTheme(state?.settings.theme)
   const dir = useAppLanguage(state?.settings.language)
   useClipboardOffer(state?.settings.watchClipboard ?? false, state?.jobs.map((j) => j.url) ?? [], add)
@@ -57,6 +64,15 @@ function App(): React.JSX.Element {
           }}
         />
         <PreviewSheet request={preview} settings={state.settings} onClose={() => setPreview(null)} />
+        <FileDialog
+          url={fileUrl}
+          settings={state.settings}
+          onClose={() => setFileUrl(null)}
+          onPage={(url) => {
+            setFileUrl(null)
+            setPreview({ url })
+          }}
+        />
         {dragging && <DropOverlay />}
         <Toaster
           theme={theme}

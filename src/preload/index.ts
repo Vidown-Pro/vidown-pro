@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { invokeChannel, JOBS_EVENT, STATUS_EVENT, type Api, type InvokeName } from '@shared/ipc'
+import { invokeChannel, JOBS_EVENT, SETTINGS_EVENT, STATUS_EVENT, type Api, type InvokeName } from '@shared/ipc'
 
 const invoke = <K extends InvokeName>(name: K): Api[K] =>
   ((...args: unknown[]) => ipcRenderer.invoke(invokeChannel(name), ...args)) as Api[K]
@@ -28,7 +28,8 @@ const api: Api = {
   readClipboard: invoke('readClipboard'),
   windowAction: invoke('windowAction'),
   onJobs: subscribe(JOBS_EVENT),
-  onStatus: subscribe(STATUS_EVENT)
+  onStatus: subscribe(STATUS_EVENT),
+  onSettings: subscribe(SETTINGS_EVENT)
 }
 
 contextBridge.exposeInMainWorld('api', api)

@@ -86,13 +86,13 @@ describe('classifyAria2Error', () => {
     classifyAria2Error({ exitCode, stderrTail: lines })
   it('maps exit codes (real aria2c 1.37 text)', () => {
     expect(r(3, '  -> [HttpSkipResponseCommand.cc:218] errorCode=3 Resource not found').kind).toBe(
-      'unavailable'
+      'expired'
     )
     const e = r(
       22,
       '  -> [HttpSkipResponseCommand.cc:239] errorCode=22 The response status is not successful. status=403'
     )
-    expect(e).toMatchObject({ kind: 'unavailable', message: EXPIRED })
+    expect(e).toMatchObject({ kind: 'expired', message: EXPIRED })
     expect(r(24, 'errorCode=24 Authorization failed.').message).toBe(EXPIRED)
     expect(r(29, 'errorCode=29 The response status is not successful. status=503').kind).toBe(
       'network'

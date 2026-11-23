@@ -10,7 +10,10 @@ describe('shouldOfferClipboard', () => {
     expect(shouldOfferClipboard(U, U, [])).toBe(false)
     expect(shouldOfferClipboard(U, undefined, [U])).toBe(false)
   })
-  it('ignores non-YouTube text', () => {
+  it('offers a link to a file', () => {
+    expect(shouldOfferClipboard('https://example.com/setup.exe', undefined, [])).toBe(true)
+  })
+  it('ignores other text and web pages', () => {
     expect(shouldOfferClipboard('hello', undefined, [])).toBe(false)
     expect(shouldOfferClipboard('https://example.com/a', undefined, [])).toBe(false)
   })

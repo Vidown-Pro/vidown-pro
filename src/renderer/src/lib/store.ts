@@ -24,6 +24,7 @@ function start(): void {
   started = true
   window.api.onJobs((p) => (state ? set(applyPatch(state, p)) : pending.push(p)))
   window.api.onStatus((status) => state && set({ ...state, status }))
+  window.api.onSettings((settings) => state && set({ ...state, settings }))
   void window.api.getState().then((s) => set(pending.splice(0).reduce(applyPatch, s)))
 }
 

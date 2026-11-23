@@ -28,7 +28,8 @@ export interface DownloadOptions {
   subtitles: SubtitleOptions
   sponsorBlock?: SponsorBlockMode // missing in options saved before v1.1 = off
 }
-export type ErrorKind = 'network' | 'unavailable' | 'outdated' | 'botcheck' | 'disk' | 'unknown'
+/** expired: a file link that stopped working (404/403/401) */
+export type ErrorKind = 'network' | 'unavailable' | 'outdated' | 'botcheck' | 'disk' | 'expired' | 'unknown'
 export interface JobError {
   kind: ErrorKind
   message: string

@@ -50,7 +50,8 @@ const en = {
     unavailable: 'This video is unavailable (private, removed, or restricted).',
     outdated: 'YouTube may have changed — update yt-dlp in Settings.',
     botcheck: "YouTube wants to confirm you're not a bot. Wait a while, or lower simultaneous downloads in Settings.",
-    disk: 'Not enough disk space.'
+    disk: 'Not enough disk space.',
+    expired: 'The link expired, needs a login, or the file was removed. Download it again from the browser.'
   } as Record<string, string>,
   tooltip: tooltip(
     (n) => `${n} downloading`,
@@ -80,7 +81,8 @@ const ar: typeof en = {
     unavailable: 'هذا الفيديو غير متاح (خاص أو محذوف أو مقيّد).',
     outdated: 'ربما تغيّر يوتيوب — حدّث yt-dlp من الإعدادات.',
     botcheck: 'يريد يوتيوب التأكد من أنك لست روبوتًا. انتظر قليلًا أو قلّل التنزيلات المتزامنة من الإعدادات.',
-    disk: 'لا توجد مساحة كافية على القرص.'
+    disk: 'لا توجد مساحة كافية على القرص.',
+    expired: 'انتهت صلاحية الرابط أو يتطلب تسجيل الدخول أو حُذف الملف. نزّله مرة أخرى من المتصفح.'
   },
   tooltip: tooltip(
     (n) => `${n} قيد التنزيل`,

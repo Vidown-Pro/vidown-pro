@@ -63,9 +63,9 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
   const tools = state.status.tools
   const [updating, setUpdating] = useState(false)
 
-  const chooseFolder = async (): Promise<void> => {
+  const chooseFolder = async (key: 'downloadDir' | 'fileDownloadDir'): Promise<void> => {
     const dir = await window.api.chooseFolder()
-    if (dir) save({ downloadDir: dir })
+    if (dir) save({ [key]: dir })
   }
   const updateYtDlp = async (): Promise<void> => {
     setUpdating(true)
@@ -87,7 +87,7 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
 
         <Section title={t('settings.downloads')}>
           <Row title={t('settings.folder')} hint={s.downloadDir}>
-            <Button variant="outline" size="sm" onClick={chooseFolder}>
+            <Button variant="outline" size="sm" onClick={() => void chooseFolder('downloadDir')}>
               <FolderOpen aria-hidden /> {t('settings.change')}
             </Button>
           </Row>
@@ -152,6 +152,22 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
                 ))}
               </SelectContent>
             </Select>
+          </Row>
+        </Section>
+
+        <Section title={t('settings.files')}>
+          <Row title={t('settings.fileFolder')} hint={s.fileDownloadDir}>
+            <Button variant="outline" size="sm" onClick={() => void chooseFolder('fileDownloadDir')}>
+              <FolderOpen aria-hidden /> {t('settings.change')}
+            </Button>
+          </Row>
+          <Row title={t('settings.connections')} hint={t('settings.connectionsHint')}>
+            <Segmented
+              label={t('settings.connections')}
+              value={s.fileConnections}
+              onChange={(fileConnections) => save({ fileConnections })}
+              items={[1, 2, 4, 8, 16].map((n) => ({ value: n, label: String(n) }))}
+            />
           </Row>
         </Section>
 

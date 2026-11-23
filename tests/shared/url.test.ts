@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isHttpUrl, isYouTubeUrl, needsPlaylistChoice } from '@shared/url'
+import { fileExt, isHttpUrl, isYouTubeUrl, looksLikeFileUrl, needsPlaylistChoice } from '@shared/url'
 
 describe('isHttpUrl', () => {
   it('accepts http(s) links', () => {
@@ -43,5 +43,29 @@ describe('needsPlaylistChoice', () => {
     expect(needsPlaylistChoice('https://www.youtube.com/playlist?list=PL1')).toBe(false)
     expect(needsPlaylistChoice('https://www.youtube.com/watch?v=abc')).toBe(false)
     expect(needsPlaylistChoice('not a url')).toBe(false)
+  })
+})
+
+describe('looksLikeFileUrl', () => {
+  it('spots links to common file types, ignoring the query', () => {
+    expect(looksLikeFileUrl('https://example.com/dl/setup.exe')).toBe(true)
+    expect(looksLikeFileUrl('https://cdn.example.com/a/Photo.JPG?w=200')).toBe(true)
+    expect(looksLikeFileUrl('https://example.com/files/report.pdf#page=2')).toBe(true)
+  })
+  it('ignores pages, YouTube and unknown endings', () => {
+    expect(looksLikeFileUrl('https://example.com/')).toBe(false)
+    expect(looksLikeFileUrl('https://example.com/page.html')).toBe(false)
+    expect(looksLikeFileUrl('https://example.com/download')).toBe(false)
+    expect(looksLikeFileUrl('https://www.youtube.com/watch?v=a.mp4')).toBe(false)
+    expect(looksLikeFileUrl('not a link.zip')).toBe(false)
+  })
+})
+
+describe('fileExt', () => {
+  it('returns the lowercase extension', () => {
+    expect(fileExt('My App.EXE')).toBe('exe')
+    expect(fileExt('archive.tar.gz')).toBe('gz')
+    expect(fileExt('README')).toBe('')
+    expect(fileExt('.hidden')).toBe('')
   })
 })

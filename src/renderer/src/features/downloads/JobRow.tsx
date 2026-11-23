@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { Job, JobAction } from '@shared/types'
 import { ProgressBar } from '@/components/ProgressBar'
 import { StatusPill } from '@/components/StatusPill'
+import { FileIcon } from '@/components/FileIcon'
 import { Thumbnail } from '@/components/Thumbnail'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -33,6 +34,14 @@ function IconAction({ label, onClick, children }: { label: string; onClick: () =
   )
 }
 
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return ''
+  }
+}
+
 function bytesLine(job: Job): string {
   const p = job.progress
   if (!p) return ''
@@ -45,7 +54,8 @@ function detail(job: Job): { text: string; tone?: 'error' | 'muted' } {
   const p = job.progress
   switch (job.status) {
     case 'starting':
-      return { text: p?.downloaded ? t('job.connectingWith', { bytes: bytesLine(job) }) : t('job.connecting') }
+      if (p?.downloaded) return { text: t('job.connectingWith', { bytes: bytesLine(job) }) }
+      return { text: job.file ? t('job.connectingFile') : t('job.connecting') }
     case 'downloading':
     case 'pausing':
       return {
@@ -131,12 +141,16 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
             ? 'active'
             : 'idle'
   const d = detail(job)
-  const meta = [job.uploader, optionsLabel(job.options), job.durationSec !== undefined && formatDuration(job.durationSec)].filter(Boolean)
+  const meta = (
+    job.file
+      ? [hostOf(job.url), job.file.resumable ? t('file.connections', { count: job.file.connections }) : t('file.oneConnection')]
+      : [job.uploader, optionsLabel(job.options), job.durationSec !== undefined && formatDuration(job.durationSec)]
+  ).filter(Boolean)
   const movable = job.status === 'queued' || job.status === 'paused' || job.status === 'interrupted'
 
   return (
     <li className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150 hover:bg-muted/50">
-      <Thumbnail src={job.thumbnail} className="w-24" />
+      {job.file ? <FileIcon name={job.file.name} className="w-24" /> : <Thumbnail src={job.thumbnail} className="w-24" />}
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-center gap-2">
           <p className="truncate text-[13px] font-medium" title={job.title} dir="auto">

@@ -146,7 +146,7 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
   it('reports a missing file and an expired link', async () => {
     const a = await add('/404', 'x.bin')
     expect((await waitFor(a.id, (j) => j.status === 'failed')).error).toMatchObject({
-      kind: 'unavailable'
+      kind: 'expired'
     })
     const b = await add('/403', 'y.bin')
     expect((await waitFor(b.id, (j) => j.status === 'failed')).error?.message).toMatch(/expired/)

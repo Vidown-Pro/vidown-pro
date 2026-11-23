@@ -33,14 +33,17 @@ export interface Api {
   windowAction(a: WindowAction): Promise<void>
   onJobs(cb: (p: JobsPatch) => void): () => void
   onStatus(cb: (s: StatusInfo) => void): () => void
+  /** settings changed by any window (or by main, e.g. the last folder used for files) */
+  onSettings(cb: (s: Settings) => void): () => void
 }
 
 export type WindowAction = 'toggleMini' | 'closeMini' | 'showMain'
 
-export type InvokeName = Exclude<keyof Api, 'onJobs' | 'onStatus'>
+export type InvokeName = Exclude<keyof Api, 'onJobs' | 'onStatus' | 'onSettings'>
 export const invokeChannel = (name: InvokeName): string => 'api:' + name
 export const JOBS_EVENT = 'evt:jobs'
 export const STATUS_EVENT = 'evt:status'
+export const SETTINGS_EVENT = 'evt:settings'
 
 declare global {
   interface Window {

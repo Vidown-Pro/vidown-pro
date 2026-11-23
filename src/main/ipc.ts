@@ -1,5 +1,5 @@
 import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
-import { invokeChannel, JOBS_EVENT, STATUS_EVENT, type InvokeName, type WindowAction } from '@shared/ipc'
+import { invokeChannel, JOBS_EVENT, SETTINGS_EVENT, STATUS_EVENT, type InvokeName, type WindowAction } from '@shared/ipc'
 import type { BulkAction, GroupAction, JobAction } from '@shared/types'
 import { isHttpUrl } from '@shared/url'
 import type { Engine } from './engine'
@@ -16,6 +16,10 @@ function check(ok: boolean, what: string): void {
 
 // Everything from the renderer is untrusted: validate before it reaches the engine or the shell.
 export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | null, windowAction: (a: WindowAction) => void): void {
+  // every window (main, mini, file popups) mirrors the same state
+  const broadcast = (channel: string, payload: unknown): void => {
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload)
+  }
   const handle = (name: InvokeName, fn: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(invokeChannel(name), (_e, ...args) => fn(...args))
   }
@@ -47,13 +51,15 @@ export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | nul
     return engine.probeFile(url as string) // no headers: only the capture popup's own path passes cookies
   })
 
-  handle('addFile', (req) => {
+  handle('addFile', async (req) => {
     const r = req as Record<string, unknown> | null
     check(!!r && typeof r === 'object', 'request')
     check(isHttpUrl(r!.url), 'link')
     check(typeof r!.name === 'string' && r!.name.length > 0 && r!.name.length <= 255, 'file name')
     check(typeof r!.outDir === 'string' && /^[a-zA-Z]:\\|^\\\\/.test(r!.outDir) && r!.outDir.length <= 1024, 'folder')
-    return engine.addFile({ url: r!.url as string, name: r!.name as string, outDir: r!.outDir as string })
+    const added = await engine.addFile({ url: r!.url as string, name: r!.name as string, outDir: r!.outDir as string })
+    broadcast(SETTINGS_EVENT, engine.settings()) // the folder is remembered for next time
+    return added
   })
 
   handle('jobAction', async (id, a) => {
@@ -86,7 +92,11 @@ export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | nul
     return engine.bulkAction(a as BulkAction)
   })
 
-  handle('updateSettings', (patch) => engine.updateSettings(patch as never)) // validated in the engine
+  handle('updateSettings', async (patch) => {
+    const s = await engine.updateSettings(patch as never) // validated in the engine
+    broadcast(SETTINGS_EVENT, s)
+    return s
+  })
 
   handle('chooseFolder', async () => {
     const win = getWindow()
@@ -105,10 +115,6 @@ export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | nul
     windowAction(a as WindowAction)
   })
 
-  // every window (main + mini) mirrors the same state
-  const broadcast = (channel: string, payload: unknown): void => {
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload)
-  }
   engine.onJobs((p) => broadcast(JOBS_EVENT, p))
   engine.onStatus((s) => broadcast(STATUS_EVENT, s))
 }

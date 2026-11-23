@@ -11,18 +11,18 @@ export const en = {
     mini: 'Mini window'
   },
   url: {
-    label: 'Video or playlist link',
-    placeholder: 'Paste a YouTube video or playlist link…',
+    label: 'Video, playlist or file link',
+    placeholder: 'Paste a YouTube link or any download link…',
     paste: 'Paste',
     add: 'Add',
-    notLink: "That doesn't look like a link. Copy the address from YouTube and paste it here.",
+    notLink: "That doesn't look like a link. Copy the address and paste it here.",
     clipboardFailed: 'Could not read the clipboard. Paste with Ctrl+V instead.'
   },
   intake: {
     offer: 'Add the copied link?',
     add: 'Add',
     dropHere: 'Drop the link to add it',
-    dropNotLink: 'Drop a video or playlist link (not a file).'
+    dropNotLink: 'Drop a link (not a file from your PC).'
   },
   choice: {
     title: 'This video is part of a playlist',
@@ -32,8 +32,8 @@ export const en = {
   },
   downloads: {
     title: 'Downloads',
-    emptyTitle: 'Paste a YouTube link to get started',
-    emptyHint: "Videos and playlists both work. You'll pick quality and format before anything downloads.",
+    emptyTitle: 'Paste a YouTube or download link to get started',
+    emptyHint: "Videos, playlists and files all work. You'll check the details before anything downloads.",
     nothingTitle: 'Nothing here',
     noMatch: 'No downloads match “{{query}}”.',
     nothingHint: 'No downloads in this list right now.'
@@ -75,6 +75,7 @@ export const en = {
   stage: { Video: 'Video', Audio: 'Audio', Merging: 'Merging', Converting: 'Converting', Finishing: 'Finishing' },
   job: {
     connecting: 'Connecting to YouTube…',
+    connectingFile: 'Connecting…',
     connectingWith: '{{bytes}} · Connecting…',
     waitingSlot: 'Waiting for a free slot',
     downloaded: '{{bytes}} downloaded',
@@ -216,6 +217,10 @@ export const en = {
     retries: 'Automatic retries',
     retriesHint: 'How many times to retry after a network problem.',
     off: 'Off',
+    files: 'Files',
+    fileFolder: 'Folder for files',
+    connections: 'Connections per file',
+    connectionsHint: 'More connections are usually faster. Some servers allow only a few.',
     appearance: 'Appearance & alerts',
     theme: 'Theme',
     system: 'System',
@@ -225,7 +230,7 @@ export const en = {
     tray: 'Keep running in the tray',
     trayHint: 'Closing the window keeps downloads going; open or quit the app from the tray icon.',
     clipboard: 'Detect copied links',
-    clipboardHint: 'When you switch to the app with a YouTube link copied, offer to add it.',
+    clipboardHint: 'When you switch to the app with a YouTube or file link copied, offer to add it.',
     notifications: 'Notifications',
     notificationsHint: 'When a download or playlist finishes or fails, while the app is in the background.',
     tools: 'Tools',
@@ -237,6 +242,23 @@ export const en = {
     updated: 'yt-dlp updated to {{version}}',
     ffmpegHint: 'Merges video and audio, converts audio.',
     denoHint: "Solves YouTube's JavaScript challenges."
+  },
+  file: {
+    title: 'Download file',
+    checking: 'Checking the link',
+    name: 'File name',
+    unknownSize: 'Unknown size',
+    noResume: "This server can't resume. If the download stops, it starts over.",
+    probeFailed: "Couldn't read the file's details from the server. You can still try to download it.",
+    saveTo: 'Save to',
+    browse: 'Browse…',
+    cancel: 'Cancel',
+    download: 'Download',
+    added: 'Added to downloads',
+    duplicate: 'This link was already in the list. Added it again.',
+    connections_one: '{{count}} connection',
+    connections_other: '{{count}} connections',
+    oneConnection: "1 connection · can't resume"
   },
   mini: {
     open: 'Open the main window',
@@ -252,7 +274,8 @@ export const en = {
     unavailable: 'This video is unavailable (private, removed, or restricted).',
     outdated: 'YouTube may have changed — update yt-dlp in Settings.',
     botcheck: "YouTube wants to confirm you're not a bot. Wait a while, or lower simultaneous downloads in Settings.",
-    disk: 'Not enough disk space.'
+    disk: 'Not enough disk space.',
+    expired: 'The link expired, needs a login, or the file was removed. Download it again from the browser.'
   }
 }
 
