@@ -35,7 +35,7 @@ It is a friendly front end for two proven open-source tools: [yt-dlp](https://gi
 
 ## Install
 
-1. Download `VIDown Pro-<version>-setup.exe` and run it. It installs for your user account only, with no admin prompt.
+1. Download the latest `VIDown Pro-<version>-setup.exe` from the [Releases page](https://github.com/cl0ny070/vidown-pro/releases) and run it. It installs for your user account only, with no admin prompt. (No installer there yet? Build it yourself, see below.)
 2. Installing a newer version over an old one keeps your settings and download list. They live in `%APPDATA%\VIDown Pro`, not in the install folder.
 3. To catch browser downloads, open **Settings → Browser → Set up Chrome** (or **Edge**) and follow the four steps. You add the extension once per browser.
 
@@ -85,7 +85,7 @@ yt-dlp and aria2 are legal open-source tools, but YouTube's Terms of Service onl
 
 ## Credits
 
-Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [aria2](https://github.com/aria2/aria2), [FFmpeg](https://ffmpeg.org/) (LGPL build) and [Deno](https://deno.com/). These tools are downloaded at build time and keep their own licenses.
+Built on [yt-dlp](https://github.com/yt-dlp/yt-dlp), [aria2](https://github.com/aria2/aria2), [FFmpeg](https://ffmpeg.org/) (LGPL build) and [Deno](https://deno.com/). These tools are downloaded at build time and keep their own licenses; the installer ships their license texts and source links in [THIRD-PARTY-NOTICES.txt](build/THIRD-PARTY-NOTICES.txt).
 
 ## License
 

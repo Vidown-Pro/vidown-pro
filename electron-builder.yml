@@ -24,6 +24,11 @@ extraResources:
   # the browser extension, loaded unpacked from here (Settings > Browser > Set up)
   - from: extension
     to: extension
+  # licenses of the bundled tools (GPL/LGPL need their text and a source pointer with the program)
+  - from: build/THIRD-PARTY-NOTICES.txt
+    to: THIRD-PARTY-NOTICES.txt
+  - from: LICENSE
+    to: LICENSE
 win:
   target: nsis
   executableName: VIDown Pro
