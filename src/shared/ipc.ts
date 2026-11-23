@@ -19,6 +19,8 @@ import type {
 export interface Api {
   getState(): Promise<AppState>
   preview(url: string, choice?: 'video' | 'playlist'): Promise<PreviewResult>
+  /** the preview for this link was closed: stop looking it up */
+  cancelPreview(url: string, choice?: 'video' | 'playlist'): Promise<void>
   addJobs(req: AddRequest): Promise<AddResult>
   /** reads a link's file name, size and type; required before addFile */
   probeFile(url: string): Promise<FileProbe>

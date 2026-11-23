@@ -15,6 +15,7 @@ const subscribe =
 const api: Api = {
   getState: invoke('getState'),
   preview: invoke('preview'),
+  cancelPreview: invoke('cancelPreview'),
   addJobs: invoke('addJobs'),
   probeFile: invoke('probeFile'),
   addFile: invoke('addFile'),

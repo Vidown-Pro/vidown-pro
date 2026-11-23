@@ -247,6 +247,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
   // keyed by link + video/playlist choice: a slow playlist preview finishing late must not replace
   // the single-video preview the user is looking at
   const previews = new Map<string, Preview>()
+  // lookups still running, so closing a preview can stop its yt-dlp instead of letting it read on
+  const lookups = new Map<string, AbortController>()
   const cacheKey = (url: string, choice?: string): string => `${choice ?? ''} ${url}`
   const remember = (key: string, p: Preview): void => {
     previews.delete(key)
@@ -274,7 +276,13 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     },
 
     async preview(url, choice) {
-      const r = await fetchPreview(tools, url, choice)
+      const key = cacheKey(url, choice)
+      const lookup = new AbortController()
+      lookups.set(key, lookup)
+      const r = await fetchPreview(tools, url, choice, lookup.signal).finally(() => {
+        if (lookups.get(key) === lookup) lookups.delete(key)
+      })
+      if (lookup.signal.aborted) return r // the preview was closed; nothing to log or remember
       if (!r.ok) {
         deps.log('warn', 'preview failed', { url, error: r.error })
         return r
@@ -286,6 +294,10 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
           : { ...p, entries: p.entries.map((e) => ({ ...e, downloadedAt: downloadedAt(e.key) })) }
       remember(cacheKey(url, choice), marked)
       return { ok: true, preview: marked }
+    },
+
+    async cancelPreview(url, choice) {
+      lookups.get(cacheKey(url, choice))?.abort()
     },
 
     async addJobs(req) {

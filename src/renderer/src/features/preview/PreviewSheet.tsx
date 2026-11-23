@@ -38,20 +38,27 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
   useEffect(() => {
     if (!request) return
     let live = true
+    let finished = false
     setLoad({ status: 'loading' })
     setOptions(initialOptions(settings))
     window.api
       .preview(request.url, request.choice)
       .then((r) => {
+        finished = true
         if (!live) return
         if (!r.ok) return setLoad({ status: 'error', error: r.error })
         setLoad({ status: 'ready', preview: r.preview })
         // "only new videos": anything downloaded before starts unchecked
         if (r.preview.kind === 'playlist') setSelected(new Set(r.preview.entries.filter((e) => !e.downloadedAt).map((e) => e.key)))
       })
-      .catch((e) => live && setLoad({ status: 'error', error: { kind: 'unknown', message: errorMessage(e), details: '' } }))
+      .catch((e) => {
+        finished = true
+        if (live) setLoad({ status: 'error', error: { kind: 'unknown', message: errorMessage(e), details: '' } })
+      })
     return () => {
       live = false
+      // closed (or a new link) while yt-dlp is still reading: stop it, so it doesn't keep using the connection
+      if (!finished) void window.api.cancelPreview(request.url, request.choice).catch(() => {})
     }
     // settings intentionally not a dependency: re-fetch only when the link changes
     // eslint-disable-next-line react-hooks/exhaustive-deps

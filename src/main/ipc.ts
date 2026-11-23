@@ -35,6 +35,12 @@ export function registerIpc(engine: Engine, capture: Capture, windowAction: (a: 
     return engine.preview(url as string, choice as 'video' | 'playlist' | undefined)
   })
 
+  handle('cancelPreview', (url, choice) => {
+    check(isHttpUrl(url), 'link')
+    check(choice === undefined || choice === 'video' || choice === 'playlist', 'choice')
+    return engine.cancelPreview(url as string, choice as 'video' | 'playlist' | undefined)
+  })
+
   handle('addJobs', (req) => {
     const r = req as Record<string, unknown> | null
     check(!!r && typeof r === 'object', 'request')

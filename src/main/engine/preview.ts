@@ -86,11 +86,23 @@ export function mapPreview(json: any, url: string): Preview {
   }
 }
 
-export async function fetchPreview(tools: ToolPaths, url: string, choice?: 'video' | 'playlist'): Promise<PreviewResult> {
+/** `signal`: aborting it stops the yt-dlp lookup (e.g. the preview was closed), so it doesn't keep reading from the site. */
+export async function fetchPreview(
+  tools: ToolPaths,
+  url: string,
+  choice?: 'video' | 'playlist',
+  signal?: AbortSignal
+): Promise<PreviewResult> {
   const out: string[] = []
-  const r = await runYtDlp(tools.ytdlp, buildPreviewArgs(url, tools, choice), (line, stream) => {
+  const run = runYtDlp(tools.ytdlp, buildPreviewArgs(url, tools, choice), (line, stream) => {
     if (stream === 'out') out.push(line)
-  }).done
+  })
+  const stop = (): void => void run.kill()
+  if (signal?.aborted) stop()
+  else signal?.addEventListener('abort', stop, { once: true })
+  const r = await run.done
+  signal?.removeEventListener('abort', stop)
+  if (signal?.aborted) return { ok: false, error: { kind: 'unknown', message: 'Cancelled.', details: '' } }
   if (r.exitCode !== 0) return { ok: false, error: classifyError(r.stderrTail) }
   try {
     return { ok: true, preview: mapPreview(JSON.parse(out.join('\n')), url) }
