@@ -3,8 +3,7 @@ import { AlertCircle, Download, Globe, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { CaptureDecision, CaptureInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { FileDetails } from '@/features/files/FileDetails'
+import { FileDetails, FileDetailsSkeleton } from '@/features/files/FileDetails'
 import { useAppLanguage } from '@/i18n'
 import { useAppState } from '@/lib/store'
 import { useResolvedTheme } from '@/lib/theme'
@@ -85,16 +84,7 @@ export function CaptureApp({ id }: { id: string }): React.JSX.Element {
             problem={blocked ? t('capture.browserOnly') : undefined}
           />
         ) : (
-          <div className="space-y-3" aria-busy="true" aria-label={t('file.checking')}>
-            <div className="flex items-center gap-3">
-              <Skeleton className="size-11 rounded-lg" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-8 w-full" />
-                <Skeleton className="h-3 w-1/3" />
-              </div>
-            </div>
-            <Skeleton className="h-12 w-full" />
-          </div>
+          <FileDetailsSkeleton />
         )}
         {error && (
           <p role="alert" className="mt-3 flex items-start gap-1.5 text-[12px] text-destructive">

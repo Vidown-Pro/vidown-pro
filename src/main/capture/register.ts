@@ -17,7 +17,13 @@ export interface Launch {
 
 /** The .bat Chrome/Edge start: the app's own exe in Node mode running host.js. chcp: paths may not be ASCII. */
 export function hostBat(exe: string): string {
-  return ['@echo off', 'chcp 65001 >nul', 'set ELECTRON_RUN_AS_NODE=1', `"${exe}" "%~dp0host.js" %*`, ''].join('\r\n')
+  return [
+    '@echo off',
+    'chcp 65001 >nul',
+    'set ELECTRON_RUN_AS_NODE=1',
+    `"${exe}" "%~dp0host.js" %*`,
+    ''
+  ].join('\r\n')
 }
 
 export function hostManifest(batPath: string): object {
@@ -31,13 +37,21 @@ export function hostManifest(batPath: string): object {
 }
 
 const reg = (args: string[]): Promise<void> =>
-  new Promise((resolve, reject) => execFile('reg', args, { windowsHide: true }, (e) => (e ? reject(e) : resolve())))
+  new Promise((resolve, reject) =>
+    execFile('reg', args, { windowsHide: true }, (e) => (e ? reject(e) : resolve()))
+  )
 
 /**
  * Writes the host files into `dir` and points Chrome's and Edge's registry entries (per user, no
  * admin) at them. Runs on every start, so it repairs itself after the app moves or updates.
  */
-export async function registerNativeHost(dir: string, hostScript: string, launch: Launch): Promise<void> {
+export async function registerNativeHost(
+  dir: string,
+  hostScript: string,
+  launch: Launch,
+  /** false in test runs, so they don't re-point Chrome and Edge away from the installed app */
+  registry = true
+): Promise<void> {
   await mkdir(dir, { recursive: true })
   const bat = join(dir, 'vidown-host.bat')
   const manifest = join(dir, `${HOST_NAME}.json`)
@@ -45,6 +59,6 @@ export async function registerNativeHost(dir: string, hostScript: string, launch
   await writeFile(join(dir, 'launch.json'), JSON.stringify(launch, null, 2))
   await writeFile(bat, hostBat(launch.exe))
   await writeFile(manifest, JSON.stringify(hostManifest(bat), null, 2))
-  for (const key of REG_KEYS) await reg(['add', key, '/ve', '/t', 'REG_SZ', '/d', manifest, '/f'])
+  if (registry)
+    for (const key of REG_KEYS) await reg(['add', key, '/ve', '/t', 'REG_SZ', '/d', manifest, '/f'])
 }
-

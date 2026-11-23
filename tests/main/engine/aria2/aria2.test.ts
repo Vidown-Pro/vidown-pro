@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildAria2Args } from '../../../../src/main/engine/aria2/args'
+import { cookieHeader, cookiesToNetscape } from '../../../../src/main/engine/aria2/cookies'
 import { classifyAria2Error, EXPIRED } from '../../../../src/main/engine/aria2/errors'
 import { claimPath, moveIntoPlace, safeFileName } from '../../../../src/main/engine/aria2/files'
 import { parseAria2Line } from '../../../../src/main/engine/aria2/output'
 import { nameFromDisposition, nameFromUrl } from '../../../../src/main/engine/aria2/probe'
-import type { FileInfo, Job, JobError } from '../../../../src/shared/types'
+import type { BrowserCookie, FileInfo, Job, JobError } from '../../../../src/shared/types'
 import { mkJob } from '../../../helpers/jobs'
 
 const fileJob = (file: Partial<FileInfo> = {}): Job =>
@@ -37,18 +38,56 @@ describe('buildAria2Args', () => {
     expect(a).toContain('--allow-overwrite=true')
   })
 
-  it('passes the browser headers', () => {
-    const a = buildAria2Args(
-      fileJob({ headers: { cookie: 'a=1; b=2', referer: 'https://example.com/', userAgent: 'UA' } })
-    )
+  it('passes the referrer and user agent, and loads cookies from the temp folder', () => {
+    const job = fileJob({ hasCookies: true, referer: 'https://example.com/', userAgent: 'UA' })
+    const a = buildAria2Args(job)
     expect(a).toEqual(
       expect.arrayContaining([
-        '--header',
-        'Cookie: a=1; b=2',
+        `--load-cookies=${join(job.tempDir, 'cookies.txt')}`,
         '--referer=https://example.com/',
         '--user-agent=UA'
       ])
     )
+    // never a Cookie header: aria2 would send it to every site a redirect leads to
+    expect(a.join(' ')).not.toMatch(/Cookie:/i)
+    expect(buildAria2Args(fileJob()).join(' ')).not.toContain('--load-cookies')
+  })
+})
+
+describe('cookies', () => {
+  const c = (o: Partial<BrowserCookie>): BrowserCookie => ({
+    name: 'a',
+    value: '1',
+    domain: 'example.com',
+    path: '/',
+    secure: false,
+    hostOnly: true,
+    ...o
+  })
+
+  it('writes the Netscape format aria2 reads: host-only vs. whole-domain, session vs. expiring', () => {
+    const text = cookiesToNetscape([
+      c({}),
+      c({ name: 'b', value: '2', domain: 'example.com', hostOnly: false, secure: true, expires: 1900000000.7 }),
+      c({ name: 'c', value: '3', domain: '.example.org', hostOnly: false, path: '/app' })
+    ])
+    expect(text.split('\n')).toEqual([
+      '# Netscape HTTP Cookie File',
+      'example.com\tFALSE\t/\tFALSE\t0\ta\t1',
+      '.example.com\tTRUE\t/\tTRUE\t1900000000\tb\t2',
+      '.example.org\tTRUE\t/app\tFALSE\t0\tc\t3',
+      ''
+    ])
+  })
+
+  it('skips a cookie that could break out of its line', () => {
+    const text = cookiesToNetscape([c({ value: 'x\n.evil.com\tTRUE\t/\tFALSE\t0\tsteal\t1' }), c({ name: 'ok' })])
+    expect(text).not.toContain('evil')
+    expect(text).toContain('\tok\t1')
+  })
+
+  it('builds a Cookie header for the probe', () => {
+    expect(cookieHeader([c({}), c({ name: 'b', value: '2' })])).toBe('a=1; b=2')
   })
 })
 

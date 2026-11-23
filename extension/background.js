@@ -76,10 +76,21 @@ chrome.downloads.onCreated.addListener(async (item) => {
   }
   const id = String(item.id)
   waiting.set(id, { downloadId: item.id, timer: setTimeout(() => giveBack(id), GIVE_UP_MS) })
+  // the app keeps each cookie tied to its own site, so a redirect elsewhere never gets your login
   const cookies = await chrome.cookies
     .getAll({ url })
-    .then((cs) => cs.map((c) => `${c.name}=${c.value}`).join('; '))
-    .catch(() => '')
+    .then((cs) =>
+      cs.map((c) => ({
+        name: c.name,
+        value: c.value,
+        domain: c.domain,
+        path: c.path,
+        secure: c.secure,
+        hostOnly: c.hostOnly,
+        expires: c.expirationDate
+      }))
+    )
+    .catch(() => [])
   try {
     connect().postMessage({
       type: 'download',

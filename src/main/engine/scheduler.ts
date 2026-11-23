@@ -356,9 +356,7 @@ export class Scheduler {
       alreadyExisted: !job.forceOverwrite && stat.mtimeMs < job.createdAt,
       forceOverwrite: false,
       fileMissing: false,
-      error: undefined,
-      // a file's login cookies aren't needed any more
-      ...(job.file?.headers && { file: { ...job.file, headers: undefined } })
+      error: undefined
     })
     await this.deps.removeDir(job.tempDir)
     this.notifyDone(done)

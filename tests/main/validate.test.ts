@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { validateSettingsPatch } from '../../src/main/validate'
+import { isFolder, isId, validateSettingsPatch } from '../../src/main/validate'
 import { DEFAULT_OPTIONS } from '@shared/presets'
 
 describe('validateSettingsPatch', () => {
@@ -10,7 +10,9 @@ describe('validateSettingsPatch', () => {
       notifications: false,
       autoRetries: 0
     })
-    expect(validateSettingsPatch({ downloadDir: 'D:\\Videos', lastOptions: DEFAULT_OPTIONS })).toMatchObject({ downloadDir: 'D:\\Videos' })
+    expect(
+      validateSettingsPatch({ downloadDir: 'D:\\Videos', lastOptions: DEFAULT_OPTIONS })
+    ).toMatchObject({ downloadDir: 'D:\\Videos' })
   })
 
   it('rejects out-of-range numbers', () => {
@@ -35,11 +37,52 @@ describe('validateSettingsPatch', () => {
     const good = { id: 'p1', name: 'Mine', builtIn: false, options: DEFAULT_OPTIONS }
     expect(validateSettingsPatch({ presets: [good] })).toEqual({ presets: [good] })
     expect(() => validateSettingsPatch({ presets: [{ ...good, name: '' }] })).toThrow()
-    expect(() => validateSettingsPatch({ presets: [{ ...good, options: { ...DEFAULT_OPTIONS, container: 'avi' } }] })).toThrow()
-    expect(() => validateSettingsPatch({ lastOptions: { ...DEFAULT_OPTIONS, mp3Kbps: 320 } })).toThrow()
-    expect(() => validateSettingsPatch({ lastOptions: { ...DEFAULT_OPTIONS, sponsorBlock: 'cut-everything' } })).toThrow()
-    expect(validateSettingsPatch({ lastOptions: { ...DEFAULT_OPTIONS, sponsorBlock: 'remove' } })).toBeTruthy()
-    const { sponsorBlock: _, ...older } = { ...DEFAULT_OPTIONS, sponsorBlock: 'off' }
+    expect(() =>
+      validateSettingsPatch({
+        presets: [{ ...good, options: { ...DEFAULT_OPTIONS, container: 'avi' } }]
+      })
+    ).toThrow()
+    expect(() =>
+      validateSettingsPatch({ lastOptions: { ...DEFAULT_OPTIONS, mp3Kbps: 320 } })
+    ).toThrow()
+    expect(() =>
+      validateSettingsPatch({ lastOptions: { ...DEFAULT_OPTIONS, sponsorBlock: 'cut-everything' } })
+    ).toThrow()
+    expect(
+      validateSettingsPatch({ lastOptions: { ...DEFAULT_OPTIONS, sponsorBlock: 'remove' } })
+    ).toBeTruthy()
+    const older: Partial<typeof DEFAULT_OPTIONS> = { ...DEFAULT_OPTIONS, sponsorBlock: 'off' }
+    delete older.sponsorBlock // options saved before v1.1 have no such field
     expect(validateSettingsPatch({ lastOptions: older })).toBeTruthy()
+  })
+})
+
+describe('isFolder / isId (checks on what the renderer sends)', () => {
+  it('accepts absolute Windows folders and network shares only', () => {
+    expect(isFolder(String.raw`D:\Downloads`)).toBe(true)
+    expect(isFolder(String.raw`c:\Users\me\My Files`)).toBe(true)
+    expect(isFolder(String.raw`\\server\share\dir`)).toBe(true)
+    const tooLong = 'D:' + String.fromCharCode(92) + 'a'.repeat(1030)
+    const bad = [
+      '',
+      'Downloads',
+      String.raw`..\x`,
+      String.raw`.\x`,
+      '/etc',
+      String.raw`\x`,
+      'D:',
+      'http://x',
+      5,
+      null,
+      undefined,
+      tooLong
+    ]
+    for (const b of bad) expect(isFolder(b), String(b).slice(0, 20)).toBe(false)
+  })
+
+  it('accepts short non-empty text ids', () => {
+    expect(isId('d1')).toBe(true)
+    expect(isId('6fdbbc0f-b913-4e34-a1d4-68c6785d9632')).toBe(true)
+    for (const bad of ['', 'a'.repeat(65), 5, null, {}]) expect(isId(bad)).toBe(false)
   })
 })

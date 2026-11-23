@@ -1,13 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import { access, readdir, rm, stat } from 'node:fs/promises'
+import { access, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Api } from '@shared/ipc'
 import { DEFAULT_OPTIONS } from '@shared/presets'
-import type { FileHeaders, FileProbe, Job, JobError, JobStatus, Preview, Settings, StatusInfo } from '@shared/types'
+import type {
+  FileHeaders,
+  FileProbe,
+  Job,
+  JobError,
+  JobStatus,
+  Preview,
+  Settings,
+  StatusInfo
+} from '@shared/types'
 import { validateSettingsPatch } from '../validate'
 import { needsPlaylistChoice } from '@shared/url'
 import { buildJobs, newPlaylistKeys } from './add-jobs'
 import { buildAria2Args } from './aria2/args'
+import { COOKIE_FILE, cookiesToNetscape } from './aria2/cookies'
 import { moveIntoPlace, safeFileName } from './aria2/files'
 import { probeFile } from './aria2/probe'
 import { ensureHiddenDir } from './hidden-dir'
@@ -26,11 +36,25 @@ export interface EngineDeps {
   defaultFileDir: string
   isOnline(): boolean
   /** subject = video or playlist title; the main process words it in the UI language. failed = a playlist's failed videos */
-  notify(kind: 'completed' | 'failed' | 'playlistCompleted', subject: string, error?: JobError, failed?: number): void
+  notify(
+    kind: 'completed' | 'failed' | 'playlistCompleted',
+    subject: string,
+    error?: JobError,
+    failed?: number
+  ): void
   log(level: 'info' | 'warn' | 'error', msg: string, data?: unknown): void
 }
-export interface Engine
-  extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'windowAction' | 'onSettings' | 'captureInfo' | 'captureDecide' | 'browserStatus' | 'openExtensionFolder'> {
+export interface Engine extends Omit<
+  Api,
+  | 'chooseFolder'
+  | 'readClipboard'
+  | 'windowAction'
+  | 'onSettings'
+  | 'captureInfo'
+  | 'captureDecide'
+  | 'browserStatus'
+  | 'openExtensionFolder'
+> {
   activeCount(): number
   filePath(id: string): string | undefined
   hasJob(id: string): boolean
@@ -51,7 +75,9 @@ const PROBE_CACHE = 50
 async function dirBytes(dir: string): Promise<number> {
   try {
     const files = await readdir(dir, { withFileTypes: true })
-    const sizes = await Promise.all(files.filter((f) => f.isFile()).map((f) => stat(join(dir, f.name)).then((s) => s.size)))
+    const sizes = await Promise.all(
+      files.filter((f) => f.isFile()).map((f) => stat(join(dir, f.name)).then((s) => s.size))
+    )
     return sizes.reduce((a, b) => a + b, 0)
   } catch {
     return 0
@@ -65,7 +91,11 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
   if (interrupted) deps.log('info', 'recovered interrupted downloads', { count: interrupted })
   const tools = await prepareTools(deps.bundledBinDir, join(deps.dataDir, 'bin'))
 
-  const status: StatusInfo = { online: deps.isOnline(), tools: {}, interruptedOnStartup: interrupted }
+  const status: StatusInfo = {
+    online: deps.isOnline(),
+    tools: {},
+    interruptedOnStartup: interrupted
+  }
   const statusListeners = new Set<(s: StatusInfo) => void>()
   const emitStatus = (): void => statusListeners.forEach((cb) => cb({ ...status }))
   void toolVersions(tools).then((v) => {
@@ -73,19 +103,38 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     emitStatus()
   })
 
-  const groupTitle = (job: Job): string => store.groups().find((g) => g.id === job.groupId)?.title ?? job.title
-  const rateLimit = (): string | undefined => perDownloadRate(store.settings().speedLimitKBps, store.settings().maxConcurrent)
+  const groupTitle = (job: Job): string =>
+    store.groups().find((g) => g.id === job.groupId)?.title ?? job.title
+  const rateLimit = (): string | undefined =>
+    perDownloadRate(store.settings().speedLimitKBps, store.settings().maxConcurrent)
   const aria2 = join(tools.binDir, 'aria2c.exe')
   /** aria2c downloads into the temp folder; the file is moved next to the others only once it's complete. */
-  const startFile = (job: Job, onLine: (line: string, stream: 'out' | 'err') => void): RunHandle => {
-    const h = runYtDlp(aria2, buildAria2Args(job, { rateLimit: rateLimit(), parentPid: process.pid }), onLine, true)
+  const startFile = (
+    job: Job,
+    onLine: (line: string, stream: 'out' | 'err') => void
+  ): RunHandle => {
+    const h = runYtDlp(
+      aria2,
+      buildAria2Args(job, { rateLimit: rateLimit(), parentPid: process.pid }),
+      onLine,
+      true
+    )
     const done = h.done.then(async (r) => {
       if (r.exitCode !== 0) return r
       try {
-        onLine(`@@FILE ${await moveIntoPlace(join(job.tempDir, job.file!.name), job.outDir, job.file!.name)}`, 'out')
+        onLine(
+          `@@FILE ${await moveIntoPlace(join(job.tempDir, job.file!.name), job.outDir, job.file!.name)}`,
+          'out'
+        )
         return r
       } catch (e) {
-        return { exitCode: -1, stderrTail: [...r.stderrTail, `errorCode=-1 Could not move the file into its folder: ${String(e)}`] }
+        return {
+          exitCode: -1,
+          stderrTail: [
+            ...r.stderrTail,
+            `errorCode=-1 Could not move the file into its folder: ${String(e)}`
+          ]
+        }
       }
     })
     return { ...h, done }
@@ -120,10 +169,16 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     },
     removeDir: (p) => rm(p, { recursive: true, force: true }),
     notify: (kind, job) => {
-      if (kind === 'failed') deps.log('warn', 'job failed', { id: job.id, url: job.url, error: job.error })
+      if (kind === 'failed')
+        deps.log('warn', 'job failed', { id: job.id, url: job.url, error: job.error })
       if (!store.settings().notifications) return
       if (kind !== 'playlistCompleted') return deps.notify(kind, job.title, job.error)
-      deps.notify(kind, groupTitle(job), undefined, store.jobs().filter((j) => j.groupId === job.groupId && j.status === 'failed').length)
+      deps.notify(
+        kind,
+        groupTitle(job),
+        undefined,
+        store.jobs().filter((j) => j.groupId === job.groupId && j.status === 'failed').length
+      )
     }
   })
 
@@ -138,7 +193,12 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
   // after a crash, wait for the user's answer to the banner before starting anything
   if (interrupted) scheduler.hold()
   scheduler.tick()
-  void checkMissingFiles(store, (p) => access(p).then(() => true, () => false))
+  void checkMissingFiles(store, (p) =>
+    access(p).then(
+      () => true,
+      () => false
+    )
+  )
 
   // keyed by link + video/playlist choice: a slow playlist preview finishing late must not replace
   // the single-video preview the user is looking at
@@ -150,9 +210,10 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     if (previews.size > PREVIEW_CACHE) previews.delete(previews.keys().next().value!)
   }
   const probes = new Map<string, { probe: FileProbe; headers?: FileHeaders }>()
-  const downloadedAt =(key: string): number | undefined => store.findCompleted(key)?.finishedAt
+  const downloadedAt = (key: string): number | undefined => store.findCompleted(key)?.finishedAt
   const removeJob = async (job: Job): Promise<void> => {
-    if (ACTIVE.includes(job.status)) throw new Error('Pause or cancel the download before removing it.')
+    if (ACTIVE.includes(job.status))
+      throw new Error('Pause or cancel the download before removing it.')
     store.remove(job.id)
     // partial files only; a finished download is never deleted
     await rm(job.tempDir, { recursive: true, force: true })
@@ -160,7 +221,12 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
 
   return {
     async getState() {
-      return { jobs: store.jobs(), groups: store.groups(), settings: store.settings(), status: { ...status } }
+      return {
+        jobs: store.jobs(),
+        groups: store.groups(),
+        settings: store.settings(),
+        status: { ...status }
+      }
     },
 
     async preview(url, choice) {
@@ -181,7 +247,14 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     async addJobs(req) {
       const preview = previews.get(cacheKey(req.url, req.choice))
       if (!preview) throw new Error('Preview expired — paste the link again.')
-      const { jobs, group, duplicates } = buildJobs(preview, req, store.settings(), store.jobs(), Date.now(), randomUUID)
+      const { jobs, group, duplicates } = buildJobs(
+        preview,
+        req,
+        store.settings(),
+        store.jobs(),
+        Date.now(),
+        randomUUID
+      )
       if (jobs.length) store.add(jobs, group)
       scheduler.release()
       return { added: jobs.length, duplicates }
@@ -203,7 +276,9 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       const name = safeFileName(req.name)
       const key = `file:${req.url.split('#')[0]}` // the query matters: dl.php?id=1 and ?id=2 are different files
       const id = randomUUID()
-      const busy = store.jobs().some((j) => j.key === key && j.status !== 'completed' && j.status !== 'cancelled')
+      const busy = store
+        .jobs()
+        .some((j) => j.key === key && j.status !== 'completed' && j.status !== 'cancelled')
       const job: Job = {
         id,
         key,
@@ -217,7 +292,21 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
         queueOrder: Math.max(0, ...store.jobs().map((j) => j.queueOrder)) + 1,
         attempts: 0,
         createdAt: Date.now(),
-        file: { name, size: hit.probe.size, resumable: hit.probe.resumable, connections: s.fileConnections, ...(hit.headers && { headers: hit.headers }) }
+        file: {
+          name,
+          size: hit.probe.size,
+          resumable: hit.probe.resumable,
+          connections: s.fileConnections,
+          ...(hit.headers?.referer && { referer: hit.headers.referer }),
+          ...(hit.headers?.userAgent && { userAgent: hit.headers.userAgent }),
+          ...(hit.headers?.cookies?.length && { hasCookies: true })
+        }
+      }
+      if (job.file?.hasCookies) {
+        // login cookies go to a file that lives and dies with the temp folder, not into jobs.json
+        await ensureHiddenDir(dirname(job.tempDir))
+        await mkdir(job.tempDir, { recursive: true })
+        await writeFile(join(job.tempDir, COOKIE_FILE), cookiesToNetscape(hit.headers!.cookies!))
       }
       store.add([job])
       if (req.outDir !== s.fileDownloadDir) store.setSettings({ fileDownloadDir: req.outDir })
@@ -242,16 +331,33 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
 
     async checkPlaylist(id) {
       const group = store.groups().find((g) => g.id === id)
-      const groupJobs = store.jobs().filter((j) => j.groupId === id).sort((a, b) => a.queueOrder - b.queueOrder)
-      if (!group || !groupJobs.length) throw new Error('This playlist has no videos left in the list.')
-      const r = await fetchPreview(tools, group.url, needsPlaylistChoice(group.url) ? 'playlist' : undefined)
+      const groupJobs = store
+        .jobs()
+        .filter((j) => j.groupId === id)
+        .sort((a, b) => a.queueOrder - b.queueOrder)
+      if (!group || !groupJobs.length)
+        throw new Error('This playlist has no videos left in the list.')
+      const r = await fetchPreview(
+        tools,
+        group.url,
+        needsPlaylistChoice(group.url) ? 'playlist' : undefined
+      )
       if (!r.ok) throw new Error(r.error.message)
-      if (r.preview.kind !== 'playlist') throw new Error('This link no longer points to a playlist.')
+      if (r.preview.kind !== 'playlist')
+        throw new Error('This link no longer points to a playlist.')
       const selectedKeys = newPlaylistKeys(r.preview, groupJobs, store.jobs())
       if (!selectedKeys.length) return { added: 0 }
       // same options and folder as the videos already queued from this playlist
       const { options, outDir } = groupJobs[0]
-      const { jobs } = buildJobs(r.preview, { url: group.url, selectedKeys, options }, store.settings(), store.jobs(), Date.now(), randomUUID, { groupId: id, outDir })
+      const { jobs } = buildJobs(
+        r.preview,
+        { url: group.url, selectedKeys, options },
+        store.settings(),
+        store.jobs(),
+        Date.now(),
+        randomUUID,
+        { groupId: id, outDir }
+      )
       if (jobs.length) store.add(jobs)
       scheduler.release()
       return { added: jobs.length }
@@ -272,13 +378,19 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
 
     async bulkAction(a) {
       if (a === 'pauseAll') {
-        await scheduler.pauseMany(store.jobs().filter((j) => j.status === 'queued' || ACTIVE.includes(j.status)).map((j) => j.id))
+        await scheduler.pauseMany(
+          store
+            .jobs()
+            .filter((j) => j.status === 'queued' || ACTIVE.includes(j.status))
+            .map((j) => j.id)
+        )
         return
       }
       if (a === 'resumeInterrupted') return scheduler.resumeInterrupted()
       if (a === 'keepInterrupted') return scheduler.keepInterrupted()
       for (const j of store.jobs()) {
-        if (a === 'resumeAll' && (j.status === 'paused' || j.status === 'interrupted')) scheduler.resume(j.id)
+        if (a === 'resumeAll' && (j.status === 'paused' || j.status === 'interrupted'))
+          scheduler.resume(j.id)
         else if (a === 'retryFailed' && j.status === 'failed') scheduler.retry(j.id)
       }
     },
@@ -312,7 +424,11 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     summary: () => {
       const jobs = store.jobs()
       const active = jobs.filter((j) => ACTIVE.includes(j.status))
-      return { active: active.length, queued: jobs.filter((j) => j.status === 'queued').length, speed: active.reduce((n, j) => n + (j.progress?.speed ?? 0), 0) }
+      return {
+        active: active.length,
+        queued: jobs.filter((j) => j.status === 'queued').length,
+        speed: active.reduce((n, j) => n + (j.progress?.speed ?? 0), 0)
+      }
     },
     async shutdown() {
       clearInterval(tickTimer)

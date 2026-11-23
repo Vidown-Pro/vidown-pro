@@ -1,4 +1,6 @@
+import { join } from 'node:path'
 import type { Job } from '@shared/types'
+import { COOKIE_FILE } from './cookies'
 
 export interface Aria2Ctx {
   rateLimit?: string // e.g. "512K", the same per-download share yt-dlp gets
@@ -9,7 +11,6 @@ export interface Aria2Ctx {
 export function buildAria2Args(job: Job, ctx: Aria2Ctx = {}): string[] {
   const f = job.file!
   const n = f.resumable ? f.connections : 1
-  const h = f.headers ?? {}
   return [
     `--dir=${job.tempDir}`,
     `--out=${f.name}`,
@@ -29,9 +30,9 @@ export function buildAria2Args(job: Job, ctx: Aria2Ctx = {}): string[] {
     '--console-log-level=warn',
     '--enable-color=false',
     '--max-tries=3',
-    ...(h.cookie ? ['--header', `Cookie: ${h.cookie}`] : []),
-    ...(h.referer ? [`--referer=${h.referer}`] : []),
-    ...(h.userAgent ? [`--user-agent=${h.userAgent}`] : []),
+    ...(f.hasCookies ? [`--load-cookies=${join(job.tempDir, COOKIE_FILE)}`] : []),
+    ...(f.referer ? [`--referer=${f.referer}`] : []),
+    ...(f.userAgent ? [`--user-agent=${f.userAgent}`] : []),
     ...(ctx.rateLimit ? [`--max-download-limit=${ctx.rateLimit}`] : []),
     ...(ctx.parentPid ? [`--stop-with-process=${ctx.parentPid}`] : []),
     job.url

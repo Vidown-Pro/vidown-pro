@@ -1,4 +1,5 @@
 import type { FileHeaders, FileProbe } from '@shared/types'
+import { cookieHeader } from './cookies'
 import { safeFileName } from './files'
 
 const decode = (s: string): string => {
@@ -31,7 +32,7 @@ export function nameFromUrl(url: string): string {
 
 export function requestHeaders(h: FileHeaders = {}): Record<string, string> {
   return {
-    ...(h.cookie && { Cookie: h.cookie }),
+    ...(h.cookies?.length && { Cookie: cookieHeader(h.cookies) }),
     ...(h.referer && { Referer: h.referer }),
     ...(h.userAgent && { 'User-Agent': h.userAgent })
   }

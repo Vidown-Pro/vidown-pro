@@ -4,10 +4,16 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { FileProbe, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 import { errorMessage } from '@/lib/utils'
-import { FileDetails } from './FileDetails'
+import { FileDetails, FileDetailsSkeleton } from './FileDetails'
 
 interface Props {
   url: string | null
@@ -21,12 +27,19 @@ export function FileDialog(props: Props): React.JSX.Element {
   return (
     <Dialog open={!!props.url} onOpenChange={(open) => !open && props.onClose()}>
       {/* keyed by link: a new link starts with fresh state */}
-      <DialogContent className="sm:max-w-md">{props.url && <FileDialogBody key={props.url} {...props} url={props.url} />}</DialogContent>
+      <DialogContent className="sm:max-w-md">
+        {props.url && <FileDialogBody key={props.url} {...props} url={props.url} />}
+      </DialogContent>
     </Dialog>
   )
 }
 
-function FileDialogBody({ url, settings, onClose, onPage }: Props & { url: string }): React.JSX.Element {
+function FileDialogBody({
+  url,
+  settings,
+  onClose,
+  onPage
+}: Props & { url: string }): React.JSX.Element {
   const { t } = useTranslation()
   const [probe, setProbe] = useState<FileProbe | null>(null)
   const [name, setName] = useState('')
@@ -78,18 +91,15 @@ function FileDialogBody({ url, settings, onClose, onPage }: Props & { url: strin
         </DialogDescription>
       </DialogHeader>
       {probe ? (
-        <FileDetails probe={probe} name={name} onName={setName} folder={folder} onFolder={setFolder} />
+        <FileDetails
+          probe={probe}
+          name={name}
+          onName={setName}
+          folder={folder}
+          onFolder={setFolder}
+        />
       ) : (
-        <div className="space-y-3" aria-busy="true" aria-label={t('file.checking')}>
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-11 rounded-lg" />
-            <div className="flex-1 space-y-2">
-              <Skeleton className="h-8 w-full" />
-              <Skeleton className="h-3 w-1/3" />
-            </div>
-          </div>
-          <Skeleton className="h-12 w-full" />
-        </div>
+        <FileDetailsSkeleton />
       )}
       <DialogFooter>
         <Button variant="outline" onClick={onClose}>

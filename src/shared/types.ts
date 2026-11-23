@@ -43,8 +43,19 @@ export interface JobProgress {
   eta?: number
   stage?: string
 }
+/** A cookie as the browser extension reports it (chrome.cookies); expires = epoch seconds, missing = session. */
+export interface BrowserCookie {
+  name: string
+  value: string
+  domain: string
+  path: string
+  secure: boolean
+  hostOnly: boolean
+  expires?: number
+}
+/** What the browser sends along with a download, for links that need a login. Held in memory only. */
 export interface FileHeaders {
-  cookie?: string
+  cookies?: BrowserCookie[]
   referer?: string
   userAgent?: string
 }
@@ -54,8 +65,10 @@ export interface FileInfo {
   size?: number
   resumable: boolean
   connections: number
-  /** from the browser, for links that need a login; deleted when the download finishes */
-  headers?: FileHeaders
+  referer?: string
+  userAgent?: string
+  /** the browser's login cookies are in cookies.txt in the job's temp folder (never in jobs.json) */
+  hasCookies?: boolean
 }
 export interface Job {
   id: string

@@ -8,7 +8,8 @@ import { createEngine, type Engine } from '../../src/main/engine'
 import type { Job } from '../../src/shared/types'
 
 const SIZE = 3 * 1024 * 1024
-const pattern = (n: number): Buffer => Buffer.from(Array.from({ length: n }, (_, i) => (i * 31) & 0xff))
+const pattern = (n: number): Buffer =>
+  Buffer.from(Array.from({ length: n }, (_, i) => (i * 31) & 0xff))
 const data = pattern(SIZE)
 // big enough that a restart from zero is obvious: ~1.3 MB/s throttled, so a few seconds in is several MB
 const big = pattern(12 * 1024 * 1024)
@@ -17,10 +18,31 @@ let base = ''
 let dir = ''
 let engine: Engine
 let slow = false
+const seen: { host: string; path: string; cookie: string }[] = []
+const login = {
+  name: 'login',
+  value: 'secret42',
+  domain: '127.0.0.1',
+  path: '/',
+  secure: false,
+  hostOnly: true
+}
 
 beforeAll(async () => {
   server = createServer((req, res) => {
     const path = req.url ?? '/'
+    seen.push({
+      host: (req.headers.host ?? '').split(':')[0],
+      path,
+      cookie: req.headers.cookie ?? ''
+    })
+    // a "login" link: only served with the cookie; another one redirects to a different host name
+    if (path === '/login.zip' && !(req.headers.cookie ?? '').includes('login=secret42'))
+      return void res.writeHead(403).end()
+    if (path === '/redir.zip')
+      return void res
+        .writeHead(302, { Location: `${base.replace('127.0.0.1', 'localhost')}/other-site.zip` })
+        .end()
     if (path === '/404') return void res.writeHead(404).end()
     if (path === '/403') return void res.writeHead(403).end()
     if (path === '/page')
@@ -36,7 +58,8 @@ beforeAll(async () => {
       'Content-Length': end - start + 1,
       ...(ranged && { 'Accept-Ranges': 'bytes' })
     }
-    if (m) res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${body.length}` })
+    if (m)
+      res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${body.length}` })
     else res.writeHead(200, headers)
     let pos = start
     const step = (): void => {
@@ -133,7 +156,10 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     expect(await readdir(job.tempDir)).toEqual(expect.arrayContaining(['resume.zip.aria2']))
     await engine.jobAction(job.id, 'resume') // still throttled, so the first progress line is seen
     // either it carries on past where it stopped, or the app notices it went back to the start
-    const resumed = await waitFor(job.id, (j) => !!j.restartedFromZero || (j.progress?.downloaded ?? 0) > before + 512 * 1024)
+    const resumed = await waitFor(
+      job.id,
+      (j) => !!j.restartedFromZero || (j.progress?.downloaded ?? 0) > before + 512 * 1024
+    )
     expect(resumed.restartedFromZero, `stopped at ${before} bytes, then restarted`).toBeFalsy()
     slow = false
     const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
@@ -155,6 +181,41 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     })
     const b = await add('/403', 'y.bin')
     expect((await waitFor(b.id, (j) => j.status === 'failed')).error?.message).toMatch(/expired/)
+  })
+
+  it('a link behind a login downloads with the browser cookies, which never reach jobs.json', async () => {
+    const url = base + '/login.zip'
+    expect((await engine.probeFile(url)).error).toBeTruthy() // without the cookie the server says 403
+    const probe = await engine.probeFile(url, { cookies: [login] })
+    expect(probe.error).toBeUndefined()
+    await engine.addFile({ url, name: 'login.zip', outDir: join(dir, 'Downloads') })
+    const job = (await engine.getState()).jobs.find((j) => j.url === url)!
+    expect(JSON.stringify(job)).not.toContain('secret42') // not on the job the app saves and shows
+    const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(done.status).toBe('completed')
+    expect((await readFile(done.filePath!)).equals(data)).toBe(true)
+    // the cookie reached the server on the download requests too
+    expect(
+      seen.filter((s) => s.path === '/login.zip' && s.cookie.includes('login=secret42')).length
+    ).toBeGreaterThan(1)
+    // and the cookie file went away with the temp folder
+    await expect(readdir(job.tempDir)).rejects.toThrow()
+  })
+
+  it('a redirect to another site does not get the login cookie', async () => {
+    const url = base + '/redir.zip'
+    await engine.probeFile(url, { cookies: [login] })
+    await engine.addFile({ url, name: 'redir.zip', outDir: join(dir, 'Downloads') })
+    const job = (await engine.getState()).jobs.find((j) => j.url === url)!
+    const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(done.status).toBe('completed')
+    const elsewhere = seen.filter((s) => s.path === '/other-site.zip')
+    expect(elsewhere.length).toBeGreaterThan(0) // it really did follow the redirect
+    expect(elsewhere.every((s) => s.host === 'localhost' && s.cookie === '')).toBe(true)
+    // while the first site still got it
+    expect(seen.some((s) => s.path === '/redir.zip' && s.cookie.includes('login=secret42'))).toBe(
+      true
+    )
   })
 
   it('keeps a file name the user typed', async () => {

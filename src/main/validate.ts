@@ -2,6 +2,11 @@ import type { DownloadOptions, Preset, Settings } from '@shared/types'
 
 const isInt = (v: unknown, min: number, max: number): boolean => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
 const isStr = (v: unknown, max = 1024): v is string => typeof v === 'string' && v.length > 0 && v.length <= max
+
+/** An absolute Windows folder: "D:\…" or a network share "\\server\…". Relative paths are refused. */
+export const isFolder = (v: unknown): v is string => typeof v === 'string' && v.length <= 1024 && /^([a-zA-Z]:\\|\\\\)/.test(v)
+/** An id made by the app (a UUID or the extension's download number). */
+export const isId = (v: unknown): v is string => isStr(v, 64)
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean'
 const oneOf = <T>(v: unknown, list: readonly T[]): v is T => list.includes(v as T)
 

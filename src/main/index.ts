@@ -78,8 +78,13 @@ function guard(w: BrowserWindow): void {
 }
 
 function load(w: BrowserWindow, hash = ''): void {
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) w.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
-  else w.loadFile(join(__dirname, '../renderer/index.html'), hash ? { hash: hash.slice(1) } : undefined)
+  if (is.dev && process.env['ELECTRON_RENDERER_URL'])
+    w.loadURL(process.env['ELECTRON_RENDERER_URL'] + hash)
+  else
+    w.loadFile(
+      join(__dirname, '../renderer/index.html'),
+      hash ? { hash: hash.slice(1) } : undefined
+    )
 }
 
 /** Small always-on-top window with just the active downloads. */
@@ -120,8 +125,8 @@ function openCapture(id: string): void {
   const w = new BrowserWindow({
     width,
     height,
-    x: Math.round(workArea.x + (workArea.width - width) / 2 + n * 28),
-    y: Math.round(workArea.y + (workArea.height - height) / 2 + n * 28),
+    x: Math.round(workArea.x + (workArea.width - width) / 2 + (n % 8) * 28), // a page with many downloads cascades, then starts over
+    y: Math.round(workArea.y + (workArea.height - height) / 2 + (n % 8) * 28),
     frame: false,
     resizable: false,
     minimizable: false,
@@ -223,8 +228,12 @@ app.whenReady().then(async () => {
       notify: (kind, subject, error, failed) => {
         if (win?.isFocused() || !Notification.isSupported()) return
         const s = text()
-        const detail = kind === 'failed' && error ? s.error(error) : failed ? s.playlistFailed(failed) : ''
-        const n = new Notification({ title: s[kind], body: detail ? `${subject} — ${detail}` : subject })
+        const detail =
+          kind === 'failed' && error ? s.error(error) : failed ? s.playlistFailed(failed) : ''
+        const n = new Notification({
+          title: s[kind],
+          body: detail ? `${subject} — ${detail}` : subject
+        })
         n.on('click', showMain)
         n.show()
       },
@@ -232,19 +241,33 @@ app.whenReady().then(async () => {
     })
   } catch (e) {
     log('error', 'engine failed to start', String(e))
-    dialog.showErrorBox('VIDown Pro', `${text().startFailed}\n${e instanceof Error ? e.message : e}`)
+    dialog.showErrorBox(
+      'VIDown Pro',
+      `${text().startFailed}\n${e instanceof Error ? e.message : e}`
+    )
     app.exit(1)
     return
   }
   log('info', 'started', { version: app.getVersion() })
   const e = engine
-  capture = await startCapture({ engine: e, dataDir: userDataDir(), openPopup: openCapture, closePopup: closeCapture, log })
+  capture = await startCapture({
+    engine: e,
+    dataDir: userDataDir(),
+    openPopup: openCapture,
+    closePopup: closeCapture,
+    log
+  })
   registerIpc(e, capture, windowAction)
   // the browser extension finds the app through these files and registry entries
-  registerNativeHost(join(userDataDir(), 'native-host'), hostScript, {
-    exe: process.execPath,
-    args: app.isPackaged ? ['--background'] : [app.getAppPath(), '--background']
-  }).catch((err) => log('warn', 'browser helper registration failed', String(err)))
+  registerNativeHost(
+    join(userDataDir(), 'native-host'),
+    hostScript,
+    {
+      exe: process.execPath,
+      args: app.isPackaged ? ['--background'] : [app.getAppPath(), '--background']
+    },
+    !process.env.VIDOWN_PIPE_SUFFIX
+  ).catch((err) => log('warn', 'browser helper registration failed', String(err)))
   tray = createTray(
     trayIcon,
     {

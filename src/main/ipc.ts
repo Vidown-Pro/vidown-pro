@@ -5,7 +5,7 @@ import { isHttpUrl } from '@shared/url'
 import type { Capture } from './capture'
 import type { Engine } from './engine'
 import { extensionDir } from './paths'
-import { isValidOptions } from './validate'
+import { isFolder, isId, isValidOptions } from './validate'
 
 const JOB_ACTIONS: JobAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove', 'replace', 'open', 'showInFolder', 'moveTop', 'moveBottom']
 const GROUP_ACTIONS: GroupAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove']
@@ -16,9 +16,6 @@ function check(ok: boolean, what: string): void {
   if (!ok) throw new Error(`Invalid ${what}`)
 }
 
-/** An absolute Windows folder: "D:\…" or a network share "\\server\…". */
-const isFolder = (v: unknown): v is string => typeof v === 'string' && v.length <= 1024 && /^([a-zA-Z]:\\|\\\\)/.test(v)
-const isId = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 64
 
 // Everything from the renderer is untrusted: validate before it reaches the engine or the shell.
 export function registerIpc(engine: Engine, capture: Capture, windowAction: (a: WindowAction) => void): void {

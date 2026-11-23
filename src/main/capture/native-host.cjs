@@ -10,7 +10,11 @@ const os = require('os')
 const path = require('path')
 const { spawn } = require('child_process')
 
-const PIPE = '\\\\.\\pipe\\vidownpro-' + os.userInfo().username.replace(/[^\w.-]/g, '_')
+// VIDOWN_PIPE_SUFFIX: test runs use their own pipe (the app builds the same name)
+const PIPE =
+  '\\\\.\\pipe\\vidownpro-' +
+  os.userInfo().username.replace(/[^\w.-]/g, '_') +
+  (process.env.VIDOWN_PIPE_SUFFIX || '')
 const GIVE_UP_MS = 20000
 let sock = null
 const queue = []
