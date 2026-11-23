@@ -1,8 +1,5 @@
 import type { BrowserCookie } from '@shared/types'
 
-/** The file name inside a job's temp folder; it goes away with the folder (finish, cancel, remove). */
-export const COOKIE_FILE = 'cookies.txt'
-
 const CLEAN = /^[^\t\r\n]*$/
 
 /**

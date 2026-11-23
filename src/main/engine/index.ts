@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path'
 import type { Api } from '@shared/ipc'
 import { DEFAULT_OPTIONS } from '@shared/presets'
 import type {
+  AddFileRequest,
+  AddResult,
   FileHeaders,
   FileProbe,
   Job,
@@ -17,7 +19,7 @@ import { validateSettingsPatch } from '../validate'
 import { needsPlaylistChoice } from '@shared/url'
 import { buildJobs, newPlaylistKeys } from './add-jobs'
 import { buildAria2Args } from './aria2/args'
-import { COOKIE_FILE, cookiesToNetscape } from './aria2/cookies'
+import { cookiesToNetscape } from './aria2/cookies'
 import { moveIntoPlace, safeFileName } from './aria2/files'
 import { probeFile } from './aria2/probe'
 import { ensureHiddenDir } from './hidden-dir'
@@ -54,6 +56,7 @@ export interface Engine extends Omit<
   | 'captureDecide'
   | 'browserStatus'
   | 'openExtensionFolder'
+  | 'addFile'
 > {
   activeCount(): number
   filePath(id: string): string | undefined
@@ -62,9 +65,17 @@ export interface Engine extends Omit<
   settings(): Settings
   /** the capture popup passes the browser's cookies along; the renderer never can */
   probeFile(url: string, headers?: FileHeaders): Promise<FileProbe>
+  /** `known` = a probe the app made itself (the capture popup); the renderer's call looks it up by link */
+  addFile(req: AddFileRequest, known?: KnownFile): Promise<AddResult>
   /** live counts for the tray tooltip */
   summary(): { active: number; queued: number; speed: number }
   shutdown(): Promise<void>
+}
+
+/** What the app learned about a link: its details, and the browser's cookies for it (memory only). */
+export interface KnownFile {
+  probe: FileProbe
+  headers?: FileHeaders
 }
 
 const ACTIVE: JobStatus[] = ['starting', 'downloading', 'processing', 'pausing']
@@ -91,6 +102,28 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
   if (interrupted) deps.log('info', 'recovered interrupted downloads', { count: interrupted })
   const tools = await prepareTools(deps.bundledBinDir, join(deps.dataDir, 'bin'))
 
+  // The browser's login cookies for a file download live here, one file per job: in the app's own
+  // data folder (not synced to the cloud, unlike the folder a user saves to), deleted with the job.
+  const cookiesDir = join(deps.dataDir, 'cookies')
+  const cookieFile = (id: string): string => join(cookiesDir, `${id}.txt`)
+  /** A job's partial files, and its cookie file if it has one. */
+  const dropJobFiles = async (job: Job): Promise<void> => {
+    await Promise.all([
+      rm(job.tempDir, { recursive: true, force: true }),
+      rm(cookieFile(job.id), { force: true })
+    ])
+  }
+  // a cookie file whose job is gone (e.g. a crash between writing it and saving the job) is not kept
+  void readdir(cookiesDir)
+    .then((names) =>
+      Promise.all(
+        names
+          .filter((n) => !store.get(n.replace(/[.]txt$/, '')))
+          .map((n) => rm(join(cookiesDir, n), { force: true }))
+      )
+    )
+    .catch(() => {}) // no folder yet
+
   const status: StatusInfo = {
     online: deps.isOnline(),
     tools: {},
@@ -115,7 +148,11 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
   ): RunHandle => {
     const h = runYtDlp(
       aria2,
-      buildAria2Args(job, { rateLimit: rateLimit(), parentPid: process.pid }),
+      buildAria2Args(job, {
+        rateLimit: rateLimit(),
+        parentPid: process.pid,
+        cookieFile: job.file?.hasCookies ? cookieFile(job.id) : undefined
+      }),
       onLine,
       true
     )
@@ -167,7 +204,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
         return null
       }
     },
-    removeDir: (p) => rm(p, { recursive: true, force: true }),
+    removeJobFiles: dropJobFiles,
     notify: (kind, job) => {
       if (kind === 'failed')
         deps.log('warn', 'job failed', { id: job.id, url: job.url, error: job.error })
@@ -209,14 +246,14 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     previews.set(key, p)
     if (previews.size > PREVIEW_CACHE) previews.delete(previews.keys().next().value!)
   }
-  const probes = new Map<string, { probe: FileProbe; headers?: FileHeaders }>()
+  const probes = new Map<string, KnownFile>()
   const downloadedAt = (key: string): number | undefined => store.findCompleted(key)?.finishedAt
   const removeJob = async (job: Job): Promise<void> => {
     if (ACTIVE.includes(job.status))
       throw new Error('Pause or cancel the download before removing it.')
     store.remove(job.id)
     // partial files only; a finished download is never deleted
-    await rm(job.tempDir, { recursive: true, force: true })
+    await dropJobFiles(job)
   }
 
   return {
@@ -269,8 +306,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       return probe
     },
 
-    async addFile(req) {
-      const hit = probes.get(req.url)
+    async addFile(req, known) {
+      const hit = known ?? probes.get(req.url)
       if (!hit) throw new Error('Link expired — add it again.')
       const s = store.settings()
       const name = safeFileName(req.name)
@@ -303,10 +340,9 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
         }
       }
       if (job.file?.hasCookies) {
-        // login cookies go to a file that lives and dies with the temp folder, not into jobs.json
-        await ensureHiddenDir(dirname(job.tempDir))
-        await mkdir(job.tempDir, { recursive: true })
-        await writeFile(join(job.tempDir, COOKIE_FILE), cookiesToNetscape(hit.headers!.cookies!))
+        // not into jobs.json, and not next to the download (that folder may sync to the cloud)
+        await mkdir(cookiesDir, { recursive: true })
+        await writeFile(cookieFile(id), cookiesToNetscape(hit.headers!.cookies!))
       }
       store.add([job])
       if (req.outDir !== s.fileDownloadDir) store.setSettings({ fileDownloadDir: req.outDir })

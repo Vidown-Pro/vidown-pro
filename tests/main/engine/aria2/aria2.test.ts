@@ -38,12 +38,13 @@ describe('buildAria2Args', () => {
     expect(a).toContain('--allow-overwrite=true')
   })
 
-  it('passes the referrer and user agent, and loads cookies from the temp folder', () => {
+  it('passes the referrer and user agent, and loads cookies from the file it is given', () => {
     const job = fileJob({ hasCookies: true, referer: 'https://example.com/', userAgent: 'UA' })
-    const a = buildAria2Args(job)
+    const cookieFile = join(tmpdir(), 'cookies', 'j1.txt')
+    const a = buildAria2Args(job, { cookieFile })
     expect(a).toEqual(
       expect.arrayContaining([
-        `--load-cookies=${join(job.tempDir, 'cookies.txt')}`,
+        `--load-cookies=${cookieFile}`,
         '--referer=https://example.com/',
         '--user-agent=UA'
       ])
@@ -68,7 +69,14 @@ describe('cookies', () => {
   it('writes the Netscape format aria2 reads: host-only vs. whole-domain, session vs. expiring', () => {
     const text = cookiesToNetscape([
       c({}),
-      c({ name: 'b', value: '2', domain: 'example.com', hostOnly: false, secure: true, expires: 1900000000.7 }),
+      c({
+        name: 'b',
+        value: '2',
+        domain: 'example.com',
+        hostOnly: false,
+        secure: true,
+        expires: 1900000000.7
+      }),
       c({ name: 'c', value: '3', domain: '.example.org', hostOnly: false, path: '/app' })
     ])
     expect(text.split('\n')).toEqual([
@@ -81,7 +89,10 @@ describe('cookies', () => {
   })
 
   it('skips a cookie that could break out of its line', () => {
-    const text = cookiesToNetscape([c({ value: 'x\n.evil.com\tTRUE\t/\tFALSE\t0\tsteal\t1' }), c({ name: 'ok' })])
+    const text = cookiesToNetscape([
+      c({ value: 'x\n.evil.com\tTRUE\t/\tFALSE\t0\tsteal\t1' }),
+      c({ name: 'ok' })
+    ])
     expect(text).not.toContain('evil')
     expect(text).toContain('\tok\t1')
   })

@@ -185,8 +185,12 @@ export async function startCapture(deps: CaptureDeps): Promise<Capture> {
       const p = pending.get(id)
       if (!p) return
       if (d.action === 'download') {
-        await p.probe // addFile needs the probe (with the browser's cookies) in the engine's cache
-        await deps.engine.addFile({ url: p.req.url, name: d.name, outDir: d.outDir })
+        // the probe and the browser's cookies go straight in: no lookup in a cache that other links can push out
+        const probe = await p.probe
+        await deps.engine.addFile(
+          { url: p.req.url, name: d.name, outDir: d.outDir },
+          { probe, headers: p.req.headers }
+        )
       }
       finish(id, d.action)
       deps.closePopup(id)

@@ -74,8 +74,8 @@ async function setup(
     },
     isOnline: () => online,
     statFile: async (p) => files.get(p) ?? null,
-    removeDir: async (p) => {
-      removed.push(p)
+    removeJobFiles: async (j) => {
+      removed.push(j.tempDir)
     },
     notify: (kind, job) => notes.push([kind, job.id]),
     now: () => clock

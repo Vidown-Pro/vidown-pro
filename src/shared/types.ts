@@ -67,7 +67,7 @@ export interface FileInfo {
   connections: number
   referer?: string
   userAgent?: string
-  /** the browser's login cookies are in cookies.txt in the job's temp folder (never in jobs.json) */
+  /** the browser's login cookies are in the app's data folder, cookies/<job id>.txt (never in jobs.json) */
   hasCookies?: boolean
 }
 export interface Job {

@@ -1,8 +1,7 @@
-import { join } from 'node:path'
 import type { Job } from '@shared/types'
-import { COOKIE_FILE } from './cookies'
 
 export interface Aria2Ctx {
+  cookieFile?: string // Netscape cookie file for links behind a login
   rateLimit?: string // e.g. "512K", the same per-download share yt-dlp gets
   parentPid?: number // aria2c quits by itself if the app dies
 }
@@ -30,7 +29,7 @@ export function buildAria2Args(job: Job, ctx: Aria2Ctx = {}): string[] {
     '--console-log-level=warn',
     '--enable-color=false',
     '--max-tries=3',
-    ...(f.hasCookies ? [`--load-cookies=${join(job.tempDir, COOKIE_FILE)}`] : []),
+    ...(ctx.cookieFile ? [`--load-cookies=${ctx.cookieFile}`] : []),
     ...(f.referer ? [`--referer=${f.referer}`] : []),
     ...(f.userAgent ? [`--user-agent=${f.userAgent}`] : []),
     ...(ctx.rateLimit ? [`--max-download-limit=${ctx.rateLimit}`] : []),

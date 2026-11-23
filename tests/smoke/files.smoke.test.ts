@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createEngine, type Engine } from '../../src/main/engine'
-import type { Job } from '../../src/shared/types'
+import type { FileProbe, Job } from '../../src/shared/types'
 
 const SIZE = 3 * 1024 * 1024
 const pattern = (n: number): Buffer =>
@@ -188,9 +188,17 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     expect((await engine.probeFile(url)).error).toBeTruthy() // without the cookie the server says 403
     const probe = await engine.probeFile(url, { cookies: [login] })
     expect(probe.error).toBeUndefined()
+    slow = true
     await engine.addFile({ url, name: 'login.zip', outDir: join(dir, 'Downloads') })
     const job = (await engine.getState()).jobs.find((j) => j.url === url)!
     expect(JSON.stringify(job)).not.toContain('secret42') // not on the job the app saves and shows
+    await waitFor(job.id, (j) => j.status === 'downloading')
+    // the cookie file is in the app's own data folder, never in the folder the user saves to
+    const cookiesDir = join(dir, 'data', 'cookies')
+    expect(await readdir(cookiesDir)).toContain(`${job.id}.txt`)
+    expect(await readFile(join(cookiesDir, `${job.id}.txt`), 'utf8')).toContain('secret42')
+    expect(await readdir(job.tempDir)).not.toContain('cookies.txt')
+    slow = false
     const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
     expect(done.status).toBe('completed')
     expect((await readFile(done.filePath!)).equals(data)).toBe(true)
@@ -198,8 +206,39 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     expect(
       seen.filter((s) => s.path === '/login.zip' && s.cookie.includes('login=secret42')).length
     ).toBeGreaterThan(1)
-    // and the cookie file went away with the temp folder
+    // and the cookie file went away with the download
     await expect(readdir(job.tempDir)).rejects.toThrow()
+    expect(await readdir(cookiesDir)).not.toContain(`${job.id}.txt`)
+  })
+
+  it('cancelling a login download deletes its cookie file', async () => {
+    const url = base + '/login.zip?again'
+    await engine.probeFile(url, { cookies: [login] })
+    slow = true
+    await engine.addFile({ url, name: 'cancel-me.zip', outDir: join(dir, 'Downloads') })
+    const job = (await engine.getState()).jobs.find((j) => j.url === url)!
+    await waitFor(job.id, (j) => j.status === 'downloading')
+    const file = join(dir, 'data', 'cookies', `${job.id}.txt`)
+    expect(await readFile(file, 'utf8')).toContain('secret42')
+    await engine.jobAction(job.id, 'cancel')
+    await waitFor(job.id, (j) => j.status === 'cancelled')
+    slow = false
+    await expect(readFile(file)).rejects.toThrow()
+  })
+
+  it("a download handed over with its probe does not depend on the app's probe cache", async () => {
+    const outDir = join(dir, 'Downloads')
+    const first = base + '/f.zip?n=0'
+    const probes: FileProbe[] = []
+    for (let i = 0; i < 60; i++) probes.push(await engine.probeFile(`${base}/f.zip?n=${i}`))
+    // the app remembers only the latest links, so looking the first one up by link finds nothing
+    await expect(engine.addFile({ url: first, name: 'cache.zip', outDir })).rejects.toThrow(
+      /expired/
+    )
+    await engine.addFile({ url: first, name: 'cache.zip', outDir }, { probe: probes[0] })
+    const job = (await engine.getState()).jobs.find((j) => j.url === first)!
+    const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(done.status).toBe('completed')
   })
 
   it('a redirect to another site does not get the login cookie', async () => {

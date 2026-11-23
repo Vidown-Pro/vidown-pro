@@ -11,7 +11,8 @@ export interface SchedulerDeps {
   start(job: Job, onLine: (line: string, stream: 'out' | 'err') => void): RunHandle
   isOnline(): boolean
   statFile(path: string): Promise<{ size: number; mtimeMs: number } | null>
-  removeDir(path: string): Promise<void>
+  /** a job's partial files, and anything else kept only for it (cookies) */
+  removeJobFiles(job: Job): Promise<void>
   notify(kind: 'completed' | 'failed' | 'playlistCompleted', job: Job): void
   now?: () => number
 }
@@ -137,7 +138,7 @@ export class Scheduler {
       await run.handle.kill()
     } else if (job.status !== 'completed' && job.status !== 'cancelled') {
       this.store.update(id, { status: 'cancelled', retryAt: undefined })
-      await this.deps.removeDir(job.tempDir)
+      await this.deps.removeJobFiles(job)
     }
   }
 
@@ -311,7 +312,7 @@ export class Scheduler {
       else if (intent === 'shutdown') this.store.update(id, { ...base, status: 'interrupted' })
       else if (intent === 'cancel') {
         this.store.update(id, { ...base, status: 'cancelled' })
-        await this.deps.removeDir(job.tempDir)
+        await this.deps.removeJobFiles(job)
       } else if (r.exitCode === 0) await this.complete(job, st, base)
       else this.fail(job, job.file ? classifyAria2Error(r) : classifyError(r.stderrTail), base)
     }
@@ -358,7 +359,7 @@ export class Scheduler {
       fileMissing: false,
       error: undefined
     })
-    await this.deps.removeDir(job.tempDir)
+    await this.deps.removeJobFiles(job)
     this.notifyDone(done)
   }
 

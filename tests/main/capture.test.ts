@@ -201,11 +201,18 @@ describe('capture over the pipe', () => {
       folder: 'D:\\Files'
     })
     await capture!.decide(id, { action: 'download', name: 'mine.zip', outDir: 'D:\\Other' })
-    expect(t.engine.addFile).toHaveBeenCalledWith({
-      url: 'https://x.com/a.zip',
-      name: 'mine.zip',
-      outDir: 'D:\\Other'
-    })
+    // the probe and the browser's cookies are handed over directly, not looked up by link
+    expect(t.engine.addFile).toHaveBeenCalledWith(
+      { url: 'https://x.com/a.zip', name: 'mine.zip', outDir: 'D:\\Other' },
+      {
+        probe,
+        headers: {
+          cookies: [{ ...cookie, expires: 1900000000 }],
+          referer: 'https://x.com/',
+          userAgent: 'UA'
+        }
+      }
+    )
     expect(await t.next()).toEqual({ type: 'decision', id: 'd1', action: 'download' })
     expect(await capture!.info(id)).toBeNull() // decided: gone
   })
