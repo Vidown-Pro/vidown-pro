@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import { File, FileArchive, FileAudio, FileImage, FileText, FileVideo, Package, type LucideIcon } from 'lucide-react'
 import { fileExt } from '@shared/url'
 import { cn } from '@/lib/utils'
@@ -11,17 +12,18 @@ const KINDS: [LucideIcon, string][] = [
   [FileText, 'pdf doc docx xls xlsx ppt pptx odt ods txt csv rtf epub']
 ]
 
-export function iconFor(name: string): LucideIcon {
+/** The icon for a file name's type (archive, image, app…). */
+export function FileTypeIcon({ name, className }: { name: string; className?: string }): React.JSX.Element {
   const ext = fileExt(name)
-  return KINDS.find(([, exts]) => exts.split(' ').includes(ext))?.[0] ?? File
+  const icon = KINDS.find(([, exts]) => exts.split(' ').includes(ext))?.[0] ?? File
+  return createElement(icon, { 'aria-hidden': true, className })
 }
 
 /** The file-download stand-in for a video thumbnail: same box, an icon for the file type. */
 export function FileIcon({ name, className }: { name: string; className?: string }): React.JSX.Element {
-  const Icon = iconFor(name)
   return (
     <div className={cn('relative aspect-video shrink-0 rounded-md bg-muted', className)}>
-      <Icon aria-hidden className="absolute inset-0 m-auto size-6 text-muted-foreground" />
+      <FileTypeIcon name={name} className="absolute inset-0 m-auto size-6 text-muted-foreground" />
     </div>
   )
 }

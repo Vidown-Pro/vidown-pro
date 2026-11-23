@@ -1,7 +1,7 @@
 import { AlertCircle, FolderOpen } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { FileProbe } from '@shared/types'
-import { iconFor } from '@/components/FileIcon'
+import { FileTypeIcon } from '@/components/FileIcon'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { formatBytes, ltr } from '@/lib/format'
@@ -29,7 +29,6 @@ export function FileDetails({
   onFolder: (f: string) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const Icon = iconFor(name)
   const browse = async (): Promise<void> => {
     const dir = await window.api.chooseFolder()
     if (dir) onFolder(dir)
@@ -39,7 +38,7 @@ export function FileDetails({
     <div className="min-w-0 space-y-3">
       <div className="flex items-center gap-3">
         <div className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-muted">
-          <Icon aria-hidden className="size-5 text-muted-foreground" />
+          <FileTypeIcon name={name} className="size-5 text-muted-foreground" />
         </div>
         <div className="min-w-0 flex-1 space-y-1">
           <Input aria-label={t('file.name')} value={name} onChange={(e) => onName(e.target.value)} className="h-8" dir="auto" spellCheck={false} />
