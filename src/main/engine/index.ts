@@ -20,7 +20,7 @@ import { needsPlaylistChoice } from '@shared/url'
 import { buildJobs, newPlaylistKeys } from './add-jobs'
 import { buildAria2Args } from './aria2/args'
 import { cookiesToNetscape } from './aria2/cookies'
-import { moveIntoPlace, safeFileName } from './aria2/files'
+import { markFromInternet, moveIntoPlace, safeFileName } from './aria2/files'
 import { probeFile } from './aria2/probe'
 import { ensureHiddenDir } from './hidden-dir'
 import { fetchPreview } from './preview'
@@ -159,10 +159,10 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     const done = h.done.then(async (r) => {
       if (r.exitCode !== 0) return r
       try {
-        onLine(
-          `@@FILE ${await moveIntoPlace(join(job.tempDir, job.file!.name), job.outDir, job.file!.name)}`,
-          'out'
-        )
+        const target = await moveIntoPlace(join(job.tempDir, job.file!.name), job.outDir, job.file!.name)
+        // like a browser: Windows warns before running it, Office opens it in Protected View
+        await markFromInternet(target, job.url, job.file!.referer)
+        onLine(`@@FILE ${target}`, 'out')
         return r
       } catch (e) {
         return {

@@ -138,6 +138,10 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     expect(done.status).toBe('completed')
     expect(done.filePath).toBe(join(dir, 'Downloads', 'report final.zip'))
     expect((await readFile(done.filePath!)).equals(data)).toBe(true)
+    // saved like a browser would: tagged as from the internet, so Windows warns before running it
+    const zone = await readFile(`${done.filePath}:Zone.Identifier`, 'utf8')
+    expect(zone).toContain('ZoneId=3')
+    expect(zone).toContain(`HostUrl=${base}/f.zip`)
   })
 
   it('never overwrites: the same name again becomes "(1)"', async () => {

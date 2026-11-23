@@ -1,4 +1,4 @@
-import { copyFile, mkdir, open, rename, unlink } from 'node:fs/promises'
+import { copyFile, mkdir, open, rename, unlink, writeFile } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 
 const ILLEGAL = /[<>:"/\\|?*\x00-\x1f]/g // eslint-disable-line no-control-regex
@@ -32,6 +32,29 @@ export async function claimPath(dir: string, name: string): Promise<string> {
       if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e
     }
   }
+}
+
+/** The link as the URL parser reads it: no stray line breaks (they would let a link write its own lines). */
+const clean = (u?: string): string | undefined => {
+  try {
+    return u ? new URL(u).href : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Tags a downloaded file as "from the internet", the way a browser does (a hidden NTFS stream named
+ * Zone.Identifier). Windows then warns before running a program and opens Office documents in Protected
+ * View. A drive that can't hold streams (FAT, some network shares) simply goes without.
+ */
+export async function markFromInternet(path: string, url: string, referrer?: string): Promise<void> {
+  const lines = ['[ZoneTransfer]', 'ZoneId=3']
+  const from = clean(referrer)
+  if (from) lines.push(`ReferrerUrl=${from}`)
+  const host = clean(url)
+  if (host) lines.push(`HostUrl=${host}`)
+  await writeFile(`${path}:Zone.Identifier`, lines.join('\r\n') + '\r\n').catch(() => {})
 }
 
 /** Moves a finished download from its temp folder into `outDir`; returns where it ended up. */
