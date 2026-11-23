@@ -2,6 +2,7 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { BUILT_IN_PRESETS, defaultSettings } from '@shared/presets'
 import type { Group, Job, JobsPatch, Settings } from '@shared/types'
+import { isFolder } from '../../validate'
 import { readJson, writeJsonAtomic } from './json-file'
 
 interface JobsFile {
@@ -34,6 +35,10 @@ export class JobStore {
     await mkdir(dataDir, { recursive: true })
     const data = await readJson<JobsFile>(join(dataDir, 'jobs.json'), { jobs: [], groups: [] })
     const saved = await readJson<Partial<Settings>>(join(dataDir, 'settings.json'), {})
+    // a folder that isn't an absolute path (a damaged or hand-edited file) goes back to the default,
+    // instead of saving downloads relative to wherever the program happens to run
+    for (const k of ['downloadDir', 'fileDownloadDir'] as const)
+      if (saved[k] !== undefined && !isFolder(saved[k])) delete saved[k]
     const custom = (saved.presets ?? []).filter((p) => !p.builtIn)
     const store = new JobStore(dataDir, { ...defaultSettings(defaultDownloadDir, defaultFileDir), ...saved, presets: [...BUILT_IN_PRESETS, ...custom] })
     for (const j of data.jobs ?? []) store.jobMap.set(j.id, j)

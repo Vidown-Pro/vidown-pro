@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileExt, isHttpUrl, isYouTubeUrl, looksLikeFileUrl, needsPlaylistChoice } from '@shared/url'
+import { fileExt, hostOf, isHttpUrl, isYouTubeUrl, looksLikeFileUrl, needsPlaylistChoice } from '@shared/url'
 
 describe('isHttpUrl', () => {
   it('accepts http(s) links', () => {
@@ -67,5 +67,16 @@ describe('fileExt', () => {
     expect(fileExt('archive.tar.gz')).toBe('gz')
     expect(fileExt('README')).toBe('')
     expect(fileExt('.hidden')).toBe('')
+  })
+})
+
+describe('hostOf', () => {
+  it('keeps only the site, never the path or the one-time key in the query', () => {
+    expect(hostOf('https://files.example.com/dl/report.pdf?token=SECRET&sig=abc#frag')).toBe('files.example.com')
+    expect(hostOf('http://127.0.0.1:5873/a')).toBe('127.0.0.1')
+  })
+  it('gives an empty text for something that is not a link', () => {
+    expect(hostOf('not a link')).toBe('')
+    expect(hostOf('')).toBe('')
   })
 })

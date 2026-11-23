@@ -15,6 +15,15 @@ describe('validateSettingsPatch', () => {
     ).toMatchObject({ downloadDir: 'D:\\Videos' })
   })
 
+  it('accepts only absolute folders for both download folders', () => {
+    for (const key of ['downloadDir', 'fileDownloadDir']) {
+      expect(validateSettingsPatch({ [key]: 'D:\\Videos' })).toEqual({ [key]: 'D:\\Videos' })
+      expect(validateSettingsPatch({ [key]: '\\\\server\\share' })).toBeTruthy()
+      for (const bad of ['Videos', '..\\x', '', '/tmp', 5])
+        expect(() => validateSettingsPatch({ [key]: bad }), `${key}=${String(bad)}`).toThrow()
+    }
+  })
+
   it('rejects out-of-range numbers', () => {
     expect(() => validateSettingsPatch({ maxConcurrent: 9 })).toThrow()
     expect(() => validateSettingsPatch({ maxConcurrent: 0 })).toThrow()

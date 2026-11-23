@@ -1,4 +1,4 @@
-import { mkdtemp, readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -20,6 +20,20 @@ describe('JobStore', () => {
     const s = await JobStore.load(dir, 'D:\\Videos')
     expect(s.settings()).toMatchObject({ downloadDir: 'D:\\Videos', maxConcurrent: 2 })
     expect(s.jobs()).toEqual([])
+  })
+
+  it('a saved folder that is not an absolute path falls back to the default', async () => {
+    await writeFile(
+      join(dir, 'settings.json'),
+      JSON.stringify({ downloadDir: 'Videos', fileDownloadDir: 'D:\\Mine', theme: 'dark' })
+    )
+    const s = await JobStore.load(dir, 'D:\\Default', 'D:\\DefaultFiles')
+    // the damaged one is replaced; the good one and every other saved setting are kept
+    expect(s.settings()).toMatchObject({
+      downloadDir: 'D:\\Default',
+      fileDownloadDir: 'D:\\Mine',
+      theme: 'dark'
+    })
   })
 
   it('persists status changes immediately', async () => {

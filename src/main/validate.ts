@@ -37,7 +37,7 @@ const isPreset = (p: unknown): p is Preset => {
 }
 
 const CHECKS: { [K in keyof Settings]-?: (v: unknown) => boolean } = {
-  downloadDir: (v) => isStr(v),
+  downloadDir: isFolder,
   defaultPresetId: (v) => isStr(v, 64),
   maxConcurrent: (v) => isInt(v, 1, 5),
   playlistSubfolder: isBool,
@@ -49,7 +49,7 @@ const CHECKS: { [K in keyof Settings]-?: (v: unknown) => boolean } = {
   watchClipboard: isBool,
   closeToTray: isBool,
   language: (v) => oneOf(v, ['en', 'ar'] as const),
-  fileDownloadDir: (v) => isStr(v),
+  fileDownloadDir: isFolder,
   fileConnections: (v) => isInt(v, 1, 16),
   captureBrowserDownloads: isBool,
   presets: (v) => Array.isArray(v) && v.length <= 100 && v.every(isPreset),

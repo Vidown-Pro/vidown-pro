@@ -51,3 +51,12 @@ export function fileExt(name: string): string {
   const dot = name.lastIndexOf('.')
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : ''
 }
+
+/** Just the site of a link, for logs: the path and query of a download link can carry a one-time key. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return ''
+  }
+}

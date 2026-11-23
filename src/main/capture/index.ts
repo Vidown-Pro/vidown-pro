@@ -11,7 +11,7 @@ import type {
   FileHeaders,
   FileProbe
 } from '@shared/types'
-import { isHttpUrl } from '@shared/url'
+import { hostOf, isHttpUrl } from '@shared/url'
 import type { Engine } from '../engine'
 
 /**
@@ -153,7 +153,7 @@ export async function startCapture(deps: CaptureDeps): Promise<Capture> {
       probe: deps.engine.probeFile(req.url, req.headers),
       reply: (action) => send({ type: 'decision', id: msg.id, action })
     })
-    deps.log('info', 'capture: browser download', { url: req.url })
+    deps.log('info', 'capture: browser download', { host: hostOf(req.url) })
     deps.openPopup(id)
   }
 

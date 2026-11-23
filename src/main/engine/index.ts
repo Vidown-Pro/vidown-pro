@@ -16,7 +16,7 @@ import type {
   StatusInfo
 } from '@shared/types'
 import { validateSettingsPatch } from '../validate'
-import { needsPlaylistChoice } from '@shared/url'
+import { hostOf, needsPlaylistChoice } from '@shared/url'
 import { buildJobs, newPlaylistKeys } from './add-jobs'
 import { buildAria2Args } from './aria2/args'
 import { cookiesToNetscape } from './aria2/cookies'
@@ -207,7 +207,14 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     removeJobFiles: dropJobFiles,
     notify: (kind, job) => {
       if (kind === 'failed')
-        deps.log('warn', 'job failed', { id: job.id, url: job.url, error: job.error })
+        deps.log(
+          'warn',
+          'job failed',
+          // a file link can carry a one-time key, and aria2's error text repeats the whole link: log only the site
+          job.file
+            ? { id: job.id, host: hostOf(job.url), error: job.error && { kind: job.error.kind, message: job.error.message } }
+            : { id: job.id, url: job.url, error: job.error }
+        )
       if (!store.settings().notifications) return
       if (kind !== 'playlistCompleted') return deps.notify(kind, job.title, job.error)
       deps.notify(
@@ -299,7 +306,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
 
     async probeFile(url, headers) {
       const probe = await probeFile(url, headers)
-      if (probe.error) deps.log('warn', 'file probe failed', { url, error: probe.error })
+      if (probe.error) deps.log('warn', 'file probe failed', { host: hostOf(url), error: probe.error })
       probes.delete(url)
       probes.set(url, { probe, headers })
       if (probes.size > PROBE_CACHE) probes.delete(probes.keys().next().value!)

@@ -19,6 +19,7 @@ let dir = ''
 let engine: Engine
 let slow = false
 const seen: { host: string; path: string; cookie: string }[] = []
+const logs: string[] = [] // everything the engine logs
 const login = {
   name: 'login',
   value: 'secret42',
@@ -31,6 +32,7 @@ const login = {
 beforeAll(async () => {
   server = createServer((req, res) => {
     const path = req.url ?? '/'
+    const route = path.split('?')[0] // the error routes ignore the query
     seen.push({
       host: (req.headers.host ?? '').split(':')[0],
       path,
@@ -43,9 +45,9 @@ beforeAll(async () => {
       return void res
         .writeHead(302, { Location: `${base.replace('127.0.0.1', 'localhost')}/other-site.zip` })
         .end()
-    if (path === '/404') return void res.writeHead(404).end()
-    if (path === '/403') return void res.writeHead(403).end()
-    if (path === '/page')
+    if (route === '/404') return void res.writeHead(404).end()
+    if (route === '/403') return void res.writeHead(403).end()
+    if (route === '/page')
       return void res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html></html>')
     const body = path === '/resume.zip' ? big : data
     const ranged = path !== '/norange'
@@ -82,7 +84,7 @@ beforeAll(async () => {
     defaultFileDir: join(dir, 'Downloads'),
     isOnline: () => true,
     notify: () => {},
-    log: () => {}
+    log: (level, msg, data) => void logs.push(JSON.stringify({ level, msg, data }))
   })
 })
 
@@ -176,6 +178,17 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
     expect(done.status).toBe('completed')
     expect((await readFile(done.filePath!)).equals(data)).toBe(true)
+  })
+
+  it('never writes a download link\'s one-time key to the log', async () => {
+    // a failed probe and a failed download, each with a secret in the link
+    await engine.probeFile(`${base}/403?key=SECRET-ONE`)
+    const job = await add('/404?key=SECRET-TWO', 'leak.bin')
+    await waitFor(job.id, (j) => j.status === 'failed')
+    expect(logs.some((l) => l.includes('probe failed'))).toBe(true) // it did log the failures...
+    expect(logs.some((l) => l.includes('job failed'))).toBe(true)
+    expect(logs.join('\n')).not.toMatch(/SECRET/) // ...without the keys
+    expect(logs.join('\n')).toContain('127.0.0.1') // only the site
   })
 
   it('reports a missing file and an expired link', async () => {

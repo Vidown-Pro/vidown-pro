@@ -258,7 +258,8 @@ app.whenReady().then(async () => {
     log
   })
   registerIpc(e, capture, windowAction)
-  // the browser extension finds the app through these files and registry entries
+  // The browser extension finds the app through these files and registry entries. Only the installed app
+  // points the browsers at itself: a development run (or a test run) must not take them over.
   registerNativeHost(
     join(userDataDir(), 'native-host'),
     hostScript,
@@ -266,7 +267,7 @@ app.whenReady().then(async () => {
       exe: process.execPath,
       args: app.isPackaged ? ['--background'] : [app.getAppPath(), '--background']
     },
-    !process.env.VIDOWN_PIPE_SUFFIX
+    app.isPackaged && !process.env.VIDOWN_PIPE_SUFFIX
   ).catch((err) => log('warn', 'browser helper registration failed', String(err)))
   tray = createTray(
     trayIcon,
