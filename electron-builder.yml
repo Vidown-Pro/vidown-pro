@@ -7,17 +7,21 @@ files:
   # only the built app goes into app.asar; the tools ship next to it via extraResources
   - '!resources/bin/**'
   - '!resources/logo.png'
-  - '!{src,tests,scripts,docs,.vscode}/**'
+  - '!{src,tests,scripts,docs,extension,.vscode}/**'
   - '!{electron.vite.config,vitest.config}.{js,ts,mjs,mts,cjs}'
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,.editorconfig,.gitattributes,README.md,components.json}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
+  - out/main/chunks/native-host-*.cjs # copied out by the app for the browser helper
 extraResources:
   - from: resources/bin
     to: bin
     filter: ['*.exe', '*.dll'] # FFmpeg's shared build keeps its code in DLLs next to the exes
+  # the browser extension, loaded unpacked from here (Settings > Browser > Set up)
+  - from: extension
+    to: extension
 win:
   target: nsis
   executableName: VIDown Pro
@@ -29,6 +33,7 @@ nsis:
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
+  include: build/installer.nsh # removes the browser helper's registry entries on uninstall
 npmRebuild: false
 # Chromium's own UI strings: only the app's two languages (saves ~47 MB of the 55 locale files)
 electronLanguages:
