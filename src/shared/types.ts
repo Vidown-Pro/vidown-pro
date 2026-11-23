@@ -29,7 +29,8 @@ export interface DownloadOptions {
   sponsorBlock?: SponsorBlockMode // missing in options saved before v1.1 = off
 }
 /** expired: a file link that stopped working (404/403/401) */
-export type ErrorKind = 'network' | 'unavailable' | 'outdated' | 'botcheck' | 'disk' | 'expired' | 'unknown'
+export type ErrorKind =
+  'network' | 'unavailable' | 'outdated' | 'botcheck' | 'disk' | 'expired' | 'unknown'
 export interface JobError {
   kind: ErrorKind
   message: string
@@ -195,7 +196,8 @@ export type JobAction =
   | 'moveBottom'
 export type GroupAction = 'pause' | 'resume' | 'retry' | 'cancel' | 'remove'
 /** resumeInterrupted / keepInterrupted answer the after-a-crash banner */
-export type BulkAction = 'pauseAll' | 'resumeAll' | 'retryFailed' | 'resumeInterrupted' | 'keepInterrupted'
+export type BulkAction =
+  'pauseAll' | 'resumeAll' | 'retryFailed' | 'resumeInterrupted' | 'keepInterrupted'
 export interface ToolVersions {
   ytdlp?: string
   ffmpeg?: string
@@ -241,4 +243,7 @@ export interface CaptureInfo {
   probe: FileProbe
   folder: string
 }
-export type CaptureDecision = { action: 'download'; name: string; outDir: string } | { action: 'browser' } | { action: 'cancel' }
+export type CaptureDecision =
+  | { action: 'download'; name: string; outDir: string }
+  | { action: 'browser' }
+  | { action: 'cancel' }

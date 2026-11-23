@@ -46,7 +46,9 @@ describe('engine smoke', () => {
       expect(notes).toEqual(['completed'])
 
       const again = await engine.preview(ZOO)
-      expect(again.ok && again.preview.kind === 'video' && again.preview.downloadedAt).toBe(job.finishedAt)
+      expect(again.ok && again.preview.kind === 'video' && again.preview.downloadedAt).toBe(
+        job.finishedAt
+      )
     } finally {
       await engine.shutdown()
     }

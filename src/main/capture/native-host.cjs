@@ -3,7 +3,7 @@
 // (stdin/stdout, 4-byte length + JSON) and the running app (a named pipe, one JSON object per line),
 // and starts the app in the tray if it isn't running. The app copies this file into its data folder.
 'use strict'
-/* eslint-disable @typescript-eslint/no-require-imports, @typescript-eslint/explicit-function-return-type -- plain CommonJS run by Node, not bundled */
+/* eslint-disable @typescript-eslint/no-require-imports -- plain CommonJS run by Node, not bundled */
 const net = require('net')
 const fs = require('fs')
 const os = require('os')

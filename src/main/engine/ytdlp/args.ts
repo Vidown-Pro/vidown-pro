@@ -38,7 +38,12 @@ function formatArgs(o: DownloadOptions, formatId?: string): string[] {
       args.push('--write-subs')
       if (s.includeAuto) args.push('--write-auto-subs')
       // WebM can only hold WebVTT subtitles
-      args.push('--sub-langs', s.langs.join(','), '--convert-subs', o.container === 'webm' && s.embed ? 'vtt' : 'srt')
+      args.push(
+        '--sub-langs',
+        s.langs.join(','),
+        '--convert-subs',
+        o.container === 'webm' && s.embed ? 'vtt' : 'srt'
+      )
       if (s.embed) args.push('--embed-subs')
     }
   }
@@ -53,24 +58,46 @@ function formatArgs(o: DownloadOptions, formatId?: string): string[] {
 export function buildDownloadArgs(url: string, o: DownloadOptions, ctx: DownloadCtx): string[] {
   const t = ctx.tools
   return [
-    '--ffmpeg-location', t.binDir,
-    '--js-runtimes', `deno:${t.deno}`,
-    '--newline', '--progress', '--color', 'never',
+    '--ffmpeg-location',
+    t.binDir,
+    '--js-runtimes',
+    `deno:${t.deno}`,
+    '--newline',
+    '--progress',
+    '--color',
+    'never',
     // the env vars in process.ts aren't enough for yt-dlp.exe: without this, "：" vanished from printed paths
-    '--encoding', 'utf-8',
-    '--progress-template', 'download:@@P %(progress)j',
-    '--progress-template', 'postprocess:@@PP %(progress.status)s %(progress.postprocessor)s',
-    '--print', 'before_dl:@@FMT %(format_id)s',
-    '--print', 'after_move:@@FILE %(filepath)s',
-    '-P', ctx.outDir, '-P', `temp:${ctx.tempDir}`,
-    '-o', ctx.outputTemplate ?? '%(title)s.%(ext)s', '--windows-filenames',
-    '--retries', '10', '--fragment-retries', '10',
-    '--retry-sleep', 'exp=1:30', '--retry-sleep', 'fragment:exp=1:30',
+    '--encoding',
+    'utf-8',
+    '--progress-template',
+    'download:@@P %(progress)j',
+    '--progress-template',
+    'postprocess:@@PP %(progress.status)s %(progress.postprocessor)s',
+    '--print',
+    'before_dl:@@FMT %(format_id)s',
+    '--print',
+    'after_move:@@FILE %(filepath)s',
+    '-P',
+    ctx.outDir,
+    '-P',
+    `temp:${ctx.tempDir}`,
+    '-o',
+    ctx.outputTemplate ?? '%(title)s.%(ext)s',
+    '--windows-filenames',
+    '--retries',
+    '10',
+    '--fragment-retries',
+    '10',
+    '--retry-sleep',
+    'exp=1:30',
+    '--retry-sleep',
+    'fragment:exp=1:30',
     '--no-playlist',
     ...formatArgs(o, ctx.formatId),
     ...(ctx.forceOverwrite ? ['--force-overwrites'] : []),
     ...(ctx.rateLimit ? ['--limit-rate', ctx.rateLimit] : []),
-    '--', url
+    '--',
+    url
   ]
 }
 
@@ -82,14 +109,24 @@ export function perDownloadRate(totalKBps: number, maxConcurrent: number): strin
   return totalKBps > 0 ? `${Math.max(1, Math.floor(totalKBps / maxConcurrent))}K` : undefined
 }
 
-export function buildPreviewArgs(url: string, tools: ToolPaths, choice?: 'video' | 'playlist'): string[] {
+export function buildPreviewArgs(
+  url: string,
+  tools: ToolPaths,
+  choice?: 'video' | 'playlist'
+): string[] {
   return [
-    '-J', '--flat-playlist',
-    '--ffmpeg-location', tools.binDir,
-    '--js-runtimes', `deno:${tools.deno}`,
-    '--color', 'never',
-    '--encoding', 'utf-8',
+    '-J',
+    '--flat-playlist',
+    '--ffmpeg-location',
+    tools.binDir,
+    '--js-runtimes',
+    `deno:${tools.deno}`,
+    '--color',
+    'never',
+    '--encoding',
+    'utf-8',
     ...(choice === 'video' ? ['--no-playlist'] : choice === 'playlist' ? ['--yes-playlist'] : []),
-    '--', url
+    '--',
+    url
   ]
 }

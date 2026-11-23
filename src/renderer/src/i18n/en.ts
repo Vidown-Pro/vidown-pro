@@ -33,7 +33,8 @@ export const en = {
   downloads: {
     title: 'Downloads',
     emptyTitle: 'Paste a YouTube or download link to get started',
-    emptyHint: "Videos, playlists and files all work. You'll check the details before anything downloads.",
+    emptyHint:
+      "Videos, playlists and files all work. You'll check the details before anything downloads.",
     nothingTitle: 'Nothing here',
     noMatch: 'No downloads match “{{query}}”.',
     nothingHint: 'No downloads in this list right now.'
@@ -72,7 +73,13 @@ export const en = {
     failed: 'Failed',
     cancelled: 'Cancelled'
   },
-  stage: { Video: 'Video', Audio: 'Audio', Merging: 'Merging', Converting: 'Converting', Finishing: 'Finishing' },
+  stage: {
+    Video: 'Video',
+    Audio: 'Audio',
+    Merging: 'Merging',
+    Converting: 'Converting',
+    Finishing: 'Finishing'
+  },
   job: {
     connecting: 'Connecting to YouTube…',
     connectingFile: 'Connecting…',
@@ -187,8 +194,10 @@ export const en = {
     sponsorOff: 'Off',
     sponsorMark: 'Mark as chapters',
     sponsorRemove: 'Cut sponsors',
-    sponsorMarkHint: 'Sponsor reads, intros and similar parts become chapters you can skip. Nothing is removed.',
-    sponsorRemoveHint: "Cuts paid sponsor reads out of the file. Other parts are kept. Cuts come from viewers' marks and can be off by a second."
+    sponsorMarkHint:
+      'Sponsor reads, intros and similar parts become chapters you can skip. Nothing is removed.',
+    sponsorRemoveHint:
+      "Cuts paid sponsor reads out of the file. Other parts are kept. Cuts come from viewers' marks and can be off by a second."
   },
   presets: {
     'best-mkv': 'Best (MKV)',
@@ -208,7 +217,8 @@ export const en = {
     simultaneous: 'Simultaneous downloads',
     simultaneousHint: "More than 2–3 at once can make YouTube ask whether you're a bot.",
     speed: 'Speed limit',
-    speedHint: 'Videos share this total between them. Files download in their own slots and each gets the same share. Applies to downloads that start or resume after a change.',
+    speedHint:
+      'Videos share this total between them. Files download in their own slots and each gets the same share. Applies to downloads that start or resume after a change.',
     unlimited: 'Unlimited',
     playlistFolders: 'Playlist folders',
     playlistFoldersHint: 'Save each playlist in its own folder.',
@@ -230,9 +240,11 @@ export const en = {
     tray: 'Keep running in the tray',
     trayHint: 'Closing the window keeps downloads going; open or quit the app from the tray icon.',
     clipboard: 'Detect copied links',
-    clipboardHint: 'When you switch to the app with a YouTube or file link copied, offer to add it.',
+    clipboardHint:
+      'When you switch to the app with a YouTube or file link copied, offer to add it.',
     notifications: 'Notifications',
-    notificationsHint: 'When a download or playlist finishes or fails, while the app is in the background.',
+    notificationsHint:
+      'When a download or playlist finishes or fails, while the app is in the background.',
     tools: 'Tools',
     ytdlpHint: 'Version {{version}}. Update it when YouTube downloads start failing.',
     checkingVersion: 'Checking version…',
@@ -249,7 +261,8 @@ export const en = {
     name: 'File name',
     unknownSize: 'Unknown size',
     noResume: "This server can't resume. If the download stops, it starts over.",
-    probeFailed: "Couldn't read the file's details from the server. You can still try to download it.",
+    probeFailed:
+      "Couldn't read the file's details from the server. You can still try to download it.",
     saveTo: 'Save to',
     browse: 'Browse…',
     cancel: 'Cancel',
@@ -263,7 +276,8 @@ export const en = {
   browser: {
     section: 'Browser',
     capture: 'Catch browser downloads',
-    captureHint: "Downloads you start in Chrome or Edge open in VIDown Pro first. The extension's toolbar button turns this off in one browser.",
+    captureHint:
+      "Downloads you start in Chrome or Edge open in VIDown Pro first. The extension's toolbar button turns this off in one browser.",
     extension: 'Browser extension',
     connected: 'Connected · last used {{when}}',
     notSetUp: 'Not set up yet. It takes a minute and is free.',
@@ -278,13 +292,15 @@ export const en = {
     step3: 'Click “Load unpacked” and choose this folder (it just opened in Explorer):',
     openFolder: 'Open folder',
     step4: 'Done. Download any file in the browser and VIDown Pro asks what to do with it.',
-    warningNote: '{{browser}} may warn about developer-mode extensions when it starts. That is normal for extensions added this way: choose to keep it.'
+    warningNote:
+      '{{browser}} may warn about developer-mode extensions when it starts. That is normal for extensions added this way: choose to keep it.'
   },
   capture: {
     title: 'VIDown Pro',
     close: 'Cancel this download',
     useBrowser: 'Use browser',
-    browserOnly: "VIDown Pro can't fetch this file by itself (the site only gives it to the browser). Use the browser for this one."
+    browserOnly:
+      "VIDown Pro can't fetch this file by itself (the site only gives it to the browser). Use the browser for this one."
   },
   mini: {
     open: 'Open the main window',
@@ -299,9 +315,11 @@ export const en = {
     network: 'Network problem — retrying automatically.',
     unavailable: 'This video is unavailable (private, removed, or restricted).',
     outdated: 'YouTube may have changed — update yt-dlp in Settings.',
-    botcheck: "YouTube wants to confirm you're not a bot. Wait a while, or lower simultaneous downloads in Settings.",
+    botcheck:
+      "YouTube wants to confirm you're not a bot. Wait a while, or lower simultaneous downloads in Settings.",
     disk: 'Not enough disk space.',
-    expired: 'The link expired, needs a login, or the file was removed. Download it again from the browser.'
+    expired:
+      'The link expired, needs a login, or the file was removed. Download it again from the browser.'
   }
 }
 

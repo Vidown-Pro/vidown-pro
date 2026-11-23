@@ -16,10 +16,18 @@ export function compareVersions(a: string, b: string): number {
   return 0
 }
 
-function run(exe: string, args: string[], timeout = 60_000): Promise<{ code: number; stdout: string; stderr: string }> {
+function run(
+  exe: string,
+  args: string[],
+  timeout = 60_000
+): Promise<{ code: number; stdout: string; stderr: string }> {
   return new Promise((resolve) =>
     execFile(exe, args, { windowsHide: true, env: TOOL_ENV, timeout }, (err, stdout, stderr) =>
-      resolve({ code: err ? (typeof err.code === 'number' ? err.code : 1) : 0, stdout: String(stdout), stderr: String(stderr) })
+      resolve({
+        code: err ? (typeof err.code === 'number' ? err.code : 1) : 0,
+        stdout: String(stdout),
+        stderr: String(stderr)
+      })
     )
   )
 }
@@ -35,7 +43,10 @@ export async function prepareTools(bundledBinDir: string, dataBinDir: string): P
   await mkdir(dataBinDir, { recursive: true })
   const bundled = join(bundledBinDir, 'yt-dlp.exe')
   const local = join(dataBinDir, 'yt-dlp.exe')
-  const [bv, lv] = await Promise.all([firstLine(bundled, ['--version']), firstLine(local, ['--version'])])
+  const [bv, lv] = await Promise.all([
+    firstLine(bundled, ['--version']),
+    firstLine(local, ['--version'])
+  ])
   if (bv && (!lv || compareVersions(bv, lv) > 0)) await copyFile(bundled, local)
   else if (!lv) throw new Error(`yt-dlp.exe not found in ${bundledBinDir}`)
   return { ytdlp: local, binDir: bundledBinDir, deno: join(bundledBinDir, 'deno.exe') }
@@ -65,5 +76,7 @@ async function runUpdate(t: ToolPaths): Promise<UpdateResult> {
     return { ok: false, message: lines.at(-1) ?? 'Update failed.' }
   }
   const version = await firstLine(t.ytdlp, ['--version'])
-  return version ? { ok: true, version } : { ok: false, message: 'Updated, but could not read the new version.' }
+  return version
+    ? { ok: true, version }
+    : { ok: false, message: 'Updated, but could not read the new version.' }
 }

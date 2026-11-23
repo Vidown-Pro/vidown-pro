@@ -6,7 +6,11 @@ import { formatDuration } from '@/lib/format'
 
 export function VideoPreview({ video }: { video: Video }): React.JSX.Element {
   const { t, i18n } = useTranslation()
-  const meta = [video.uploader, video.durationSec !== undefined && formatDuration(video.durationSec), video.uploadDate].filter(Boolean)
+  const meta = [
+    video.uploader,
+    video.durationSec !== undefined && formatDuration(video.durationSec),
+    video.uploadDate
+  ].filter(Boolean)
   return (
     <div className="flex gap-3">
       <Thumbnail src={video.thumbnail} className="w-40 rounded-lg" />
@@ -18,7 +22,9 @@ export function VideoPreview({ video }: { video: Video }): React.JSX.Element {
         {video.downloadedAt && (
           <p className="flex items-center gap-1.5 text-[12px] text-success">
             <CircleCheck aria-hidden className="size-3.5" />
-            {t('preview.downloadedOn', { date: new Date(video.downloadedAt).toLocaleDateString(i18n.language) })}
+            {t('preview.downloadedOn', {
+              date: new Date(video.downloadedAt).toLocaleDateString(i18n.language)
+            })}
           </p>
         )}
       </div>

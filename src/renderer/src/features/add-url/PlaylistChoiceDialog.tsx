@@ -1,7 +1,13 @@
 import { ListVideo, Video } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
 
 /** A watch link that also carries a playlist: ask before fetching anything. */
 export function PlaylistChoiceDialog({
@@ -22,7 +28,11 @@ export function PlaylistChoiceDialog({
           <DialogDescription>{t('choice.body')}</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-2 pt-2">
-          <Button variant="outline" className="h-auto flex-col gap-1.5 py-4" onClick={() => onChoose('video')}>
+          <Button
+            variant="outline"
+            className="h-auto flex-col gap-1.5 py-4"
+            onClick={() => onChoose('video')}
+          >
             <Video aria-hidden className="size-5" />
             {t('choice.video')}
           </Button>

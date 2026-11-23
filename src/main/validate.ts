@@ -1,10 +1,13 @@
 import type { DownloadOptions, Preset, Settings } from '@shared/types'
 
-const isInt = (v: unknown, min: number, max: number): boolean => Number.isInteger(v) && (v as number) >= min && (v as number) <= max
-const isStr = (v: unknown, max = 1024): v is string => typeof v === 'string' && v.length > 0 && v.length <= max
+const isInt = (v: unknown, min: number, max: number): boolean =>
+  Number.isInteger(v) && (v as number) >= min && (v as number) <= max
+const isStr = (v: unknown, max = 1024): v is string =>
+  typeof v === 'string' && v.length > 0 && v.length <= max
 
 /** An absolute Windows folder: "D:\…" or a network share "\\server\…". Relative paths are refused. */
-export const isFolder = (v: unknown): v is string => typeof v === 'string' && v.length <= 1024 && /^([a-zA-Z]:\\|\\\\)/.test(v)
+export const isFolder = (v: unknown): v is string =>
+  typeof v === 'string' && v.length <= 1024 && /^([a-zA-Z]:\\|\\\\)/.test(v)
 /** An id made by the app (a UUID or the extension's download number). */
 export const isId = (v: unknown): v is string => isStr(v, 64)
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean'
@@ -33,7 +36,9 @@ export function isValidOptions(o: unknown): o is DownloadOptions {
 
 const isPreset = (p: unknown): p is Preset => {
   const x = p as Record<string, unknown>
-  return !!x && isStr(x.id, 64) && isStr(x.name, 60) && isBool(x.builtIn) && isValidOptions(x.options)
+  return (
+    !!x && isStr(x.id, 64) && isStr(x.name, 60) && isBool(x.builtIn) && isValidOptions(x.options)
+  )
 }
 
 const CHECKS: { [K in keyof Settings]-?: (v: unknown) => boolean } = {

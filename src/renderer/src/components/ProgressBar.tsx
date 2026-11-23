@@ -11,7 +11,15 @@ const FILL: Record<Tone, string> = {
 }
 
 /** value undefined = size unknown: an indeterminate bar, never a fake number. */
-export function ProgressBar({ value, tone = 'active', label }: { value?: number; tone?: Tone; label: string }): React.JSX.Element {
+export function ProgressBar({
+  value,
+  tone = 'active',
+  label
+}: {
+  value?: number
+  tone?: Tone
+  label: string
+}): React.JSX.Element {
   const indeterminate = value === undefined && tone === 'active'
   return (
     <div
@@ -23,9 +31,17 @@ export function ProgressBar({ value, tone = 'active', label }: { value?: number;
       className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted"
     >
       {indeterminate ? (
-        <div className={cn('absolute inset-y-0 w-1/3 animate-[indeterminate_1.4s_ease-in-out_infinite] rounded-full', FILL.active)} />
+        <div
+          className={cn(
+            'absolute inset-y-0 w-1/3 animate-[indeterminate_1.4s_ease-in-out_infinite] rounded-full',
+            FILL.active
+          )}
+        />
       ) : (
-        <div className={cn('h-full rounded-full transition-[width] duration-300 ease-out', FILL[tone])} style={{ width: `${value ?? 0}%` }} />
+        <div
+          className={cn('h-full rounded-full transition-[width] duration-300 ease-out', FILL[tone])}
+          style={{ width: `${value ?? 0}%` }}
+        />
       )}
     </div>
   )

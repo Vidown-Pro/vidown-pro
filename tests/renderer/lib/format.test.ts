@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { estimateMp3Size, formatBytes, formatDuration, formatEta, optionsLabel, percent } from '@/lib/format'
+import {
+  estimateMp3Size,
+  formatBytes,
+  formatDuration,
+  formatEta,
+  optionsLabel,
+  percent
+} from '@/lib/format'
 import { DEFAULT_OPTIONS } from '@shared/presets'
 
 describe('format helpers', () => {
@@ -29,10 +36,18 @@ describe('format helpers', () => {
   })
   it('optionsLabel', () => {
     expect(optionsLabel(DEFAULT_OPTIONS)).toBe('720p · MKV')
-    expect(optionsLabel({ ...DEFAULT_OPTIONS, maxHeight: null, container: 'mp4' })).toBe('Best · MP4')
-    expect(optionsLabel({ ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'mp3', mp3Kbps: 192 })).toBe('MP3 · 192 kbps')
-    expect(optionsLabel({ ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'opus' })).toBe('Opus · original')
-    expect(optionsLabel({ ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'm4a' })).toBe('M4A · original')
+    expect(optionsLabel({ ...DEFAULT_OPTIONS, maxHeight: null, container: 'mp4' })).toBe(
+      'Best · MP4'
+    )
+    expect(
+      optionsLabel({ ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'mp3', mp3Kbps: 192 })
+    ).toBe('MP3 · 192 kbps')
+    expect(optionsLabel({ ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'opus' })).toBe(
+      'Opus · original'
+    )
+    expect(optionsLabel({ ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'm4a' })).toBe(
+      'M4A · original'
+    )
   })
   it('estimateMp3Size', () => {
     expect(estimateMp3Size(60, 192)).toBe(1_440_000)

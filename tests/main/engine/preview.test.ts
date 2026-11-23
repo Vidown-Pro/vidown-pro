@@ -17,14 +17,73 @@ const zoo = {
   subtitles: { en: [], de: [] },
   automatic_captions: { en: [], fr: [] },
   formats: [
-    { format_id: '140', ext: 'm4a', vcodec: 'none', acodec: 'mp4a.40.2', filesize: 309288, protocol: 'https' },
-    { format_id: '140-drc', ext: 'm4a', vcodec: 'none', acodec: 'mp4a.40.2', filesize: 309197, protocol: 'https' },
-    { format_id: '251', ext: 'webm', vcodec: 'none', acodec: 'opus', filesize: 252182, protocol: 'https' },
-    { format_id: '251-drc', ext: 'webm', vcodec: 'none', acodec: 'opus', filesize: 255427, protocol: 'https' },
-    { format_id: '160', ext: 'mp4', height: 144, vcodec: 'avc1.4D400B', acodec: 'none', filesize: 195278, protocol: 'https' },
-    { format_id: '133', ext: 'mp4', height: 240, vcodec: 'avc1.4D400C', acodec: 'none', filesize: 433081, protocol: 'https' },
-    { format_id: '229', ext: 'mp4', height: 240, vcodec: 'avc1.4D400C', acodec: 'none', protocol: 'm3u8_native' },
-    { format_id: '18', ext: 'mp4', height: 240, vcodec: 'avc1.42001E', acodec: 'mp4a.40.2', filesize_approx: 635110, protocol: 'https' },
+    {
+      format_id: '140',
+      ext: 'm4a',
+      vcodec: 'none',
+      acodec: 'mp4a.40.2',
+      filesize: 309288,
+      protocol: 'https'
+    },
+    {
+      format_id: '140-drc',
+      ext: 'm4a',
+      vcodec: 'none',
+      acodec: 'mp4a.40.2',
+      filesize: 309197,
+      protocol: 'https'
+    },
+    {
+      format_id: '251',
+      ext: 'webm',
+      vcodec: 'none',
+      acodec: 'opus',
+      filesize: 252182,
+      protocol: 'https'
+    },
+    {
+      format_id: '251-drc',
+      ext: 'webm',
+      vcodec: 'none',
+      acodec: 'opus',
+      filesize: 255427,
+      protocol: 'https'
+    },
+    {
+      format_id: '160',
+      ext: 'mp4',
+      height: 144,
+      vcodec: 'avc1.4D400B',
+      acodec: 'none',
+      filesize: 195278,
+      protocol: 'https'
+    },
+    {
+      format_id: '133',
+      ext: 'mp4',
+      height: 240,
+      vcodec: 'avc1.4D400C',
+      acodec: 'none',
+      filesize: 433081,
+      protocol: 'https'
+    },
+    {
+      format_id: '229',
+      ext: 'mp4',
+      height: 240,
+      vcodec: 'avc1.4D400C',
+      acodec: 'none',
+      protocol: 'm3u8_native'
+    },
+    {
+      format_id: '18',
+      ext: 'mp4',
+      height: 240,
+      vcodec: 'avc1.42001E',
+      acodec: 'mp4a.40.2',
+      filesize_approx: 635110,
+      protocol: 'https'
+    },
     { format_id: '233', ext: 'mp4', vcodec: 'none', protocol: 'm3u8_native' }
   ]
 }
@@ -50,7 +109,14 @@ const channel = {
         { url: 't2', width: 480 }
       ]
     },
-    { _type: 'url', ie_key: 'Youtube', id: 'gone1234567', url: 'https://www.youtube.com/watch?v=gone1234567', title: null, duration: null }
+    {
+      _type: 'url',
+      ie_key: 'Youtube',
+      id: 'gone1234567',
+      url: 'https://www.youtube.com/watch?v=gone1234567',
+      title: null,
+      duration: null
+    }
   ]
 }
 
@@ -79,7 +145,10 @@ describe('mapPreview video', () => {
     expect(p.audioSizes).toEqual({ m4a: 309288, opus: 252182 })
   })
   it('leaves size undefined when no stream at a height has a size', () => {
-    const m = mapPreview({ ...zoo, formats: [{ format_id: '229', height: 240, vcodec: 'avc1', acodec: 'none' }] }, 'u')
+    const m = mapPreview(
+      { ...zoo, formats: [{ format_id: '229', height: 240, vcodec: 'avc1', acodec: 'none' }] },
+      'u'
+    )
     if (m.kind !== 'video') throw new Error('expected video')
     expect(m.heights).toEqual([{ height: 240, size: undefined }])
     expect(m.audioSizes).toEqual({})
@@ -89,14 +158,31 @@ describe('mapPreview video', () => {
 describe('mapPreview bare channel URL (review: Important #3)', () => {
   // yt-dlp -J --flat-playlist https://www.youtube.com/@BlenderOfficial returns one entry per tab,
   // each a playlist with no url/ie_key and the same channel id, with the videos nested inside
-  const tab = (title: string, entries: object[]): object => ({ _type: 'playlist', id: 'UCSMOQeBJ2RAnuFungnQOxLg', title, webpage_url: 'u', entries })
-  const v = (id: string, extra: object = {}): object => ({ _type: 'url', ie_key: 'Youtube', id, url: `https://www.youtube.com/watch?v=${id}`, title: id.toUpperCase(), ...extra })
+  const tab = (title: string, entries: object[]): object => ({
+    _type: 'playlist',
+    id: 'UCSMOQeBJ2RAnuFungnQOxLg',
+    title,
+    webpage_url: 'u',
+    entries
+  })
+  const v = (id: string, extra: object = {}): object => ({
+    _type: 'url',
+    ie_key: 'Youtube',
+    id,
+    url: `https://www.youtube.com/watch?v=${id}`,
+    title: id.toUpperCase(),
+    ...extra
+  })
   const channel = {
     _type: 'playlist',
     id: 'UCSMOQeBJ2RAnuFungnQOxLg',
     title: 'Blender',
     extractor_key: 'YoutubeTab',
-    entries: [tab('Blender - Videos', [v('a'), v('b')]), tab('Blender - Live', []), tab('Blender - Shorts', [v('c', { url: 'https://www.youtube.com/shorts/c' }), v('a')])]
+    entries: [
+      tab('Blender - Videos', [v('a'), v('b')]),
+      tab('Blender - Live', []),
+      tab('Blender - Shorts', [v('c', { url: 'https://www.youtube.com/shorts/c' }), v('a')])
+    ]
   }
   it('lists the videos from every tab once, in order', () => {
     const p = mapPreview(channel, 'https://www.youtube.com/@BlenderOfficial')
@@ -105,7 +191,13 @@ describe('mapPreview bare channel URL (review: Important #3)', () => {
     expect(p.entries[2].url).toBe('https://www.youtube.com/shorts/c')
   })
   it('drops entries that are not downloadable videos', () => {
-    const p = mapPreview({ ...channel, entries: [v('a'), { _type: 'url', ie_key: 'Youtube', id: 'nourl', title: 'x' }, null] }, 'u')
+    const p = mapPreview(
+      {
+        ...channel,
+        entries: [v('a'), { _type: 'url', ie_key: 'Youtube', id: 'nourl', title: 'x' }, null]
+      },
+      'u'
+    )
     if (p.kind !== 'playlist') throw new Error('expected playlist')
     expect(p.entries.map((e) => e.key)).toEqual(['Youtube:a'])
   })
@@ -114,7 +206,12 @@ describe('mapPreview bare channel URL (review: Important #3)', () => {
 describe('mapPreview playlist', () => {
   const p = mapPreview(channel, 'https://www.youtube.com/@jawed/videos')
   it('maps header and entries', () => {
-    expect(p).toMatchObject({ kind: 'playlist', title: 'jawed - Videos', uploader: 'jawed', thumbnail: 'b' })
+    expect(p).toMatchObject({
+      kind: 'playlist',
+      title: 'jawed - Videos',
+      uploader: 'jawed',
+      thumbnail: 'b'
+    })
     if (p.kind !== 'playlist') throw new Error('expected playlist')
     expect(p.entries[0]).toEqual({
       key: 'Youtube:jNQXAC9IVRw',
@@ -126,6 +223,10 @@ describe('mapPreview playlist', () => {
   })
   it('keeps entries without a title', () => {
     if (p.kind !== 'playlist') throw new Error('expected playlist')
-    expect(p.entries[1]).toMatchObject({ key: 'Youtube:gone1234567', title: '[Unavailable video]', durationSec: undefined })
+    expect(p.entries[1]).toMatchObject({
+      key: 'Youtube:gone1234567',
+      title: '[Unavailable video]',
+      durationSec: undefined
+    })
   })
 })

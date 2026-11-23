@@ -4,7 +4,13 @@ import { percent } from './format'
 const ACTIVE: JobStatus[] = ['starting', 'downloading', 'processing', 'pausing']
 const FINISHED: JobStatus[] = ['completed', 'cancelled']
 
-export function groupProgress(jobs: Job[]): { total: number; done: number; failed: number; active: number; percent: number } {
+export function groupProgress(jobs: Job[]): {
+  total: number
+  done: number
+  failed: number
+  active: number
+  percent: number
+} {
   let done = 0
   let failed = 0
   let active = 0
@@ -18,7 +24,13 @@ export function groupProgress(jobs: Job[]): { total: number; done: number; faile
     }
   }
   const total = jobs.length
-  return { total, done, failed, active, percent: total ? Math.round((100 * (done + partial)) / total) : 0 }
+  return {
+    total,
+    done,
+    failed,
+    active,
+    percent: total ? Math.round((100 * (done + partial)) / total) : 0
+  }
 }
 
 export type Row = { kind: 'job'; job: Job } | { kind: 'group'; group: Group; jobs: Job[] }
@@ -26,11 +38,14 @@ export type Row = { kind: 'job'; job: Job } | { kind: 'group'; group: Group; job
 const rowJobs = (r: Row): Job[] => (r.kind === 'job' ? [r.job] : r.jobs)
 const isFinished = (r: Row): boolean => rowJobs(r).every((j) => FINISHED.includes(j.status))
 const order = (r: Row): number => Math.min(...rowJobs(r).map((j) => j.queueOrder))
-const finishedAt = (r: Row): number => Math.max(...rowJobs(r).map((j) => j.finishedAt ?? j.createdAt))
+const finishedAt = (r: Row): number =>
+  Math.max(...rowJobs(r).map((j) => j.finishedAt ?? j.createdAt))
 
 /** One row per single video or playlist; unfinished in queue order on top, finished newest-first below. */
 export function buildRows(jobs: Job[], groups: Group[]): Row[] {
-  const byGroup = new Map(groups.map((g) => [g.id, { kind: 'group' as const, group: g, jobs: [] as Job[] }]))
+  const byGroup = new Map(
+    groups.map((g) => [g.id, { kind: 'group' as const, group: g, jobs: [] as Job[] }])
+  )
   const rows: Row[] = []
   for (const job of [...jobs].sort((a, b) => a.queueOrder - b.queueOrder)) {
     const group = job.groupId ? byGroup.get(job.groupId) : undefined

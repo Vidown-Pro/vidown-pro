@@ -1,5 +1,12 @@
 import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
-import { invokeChannel, JOBS_EVENT, SETTINGS_EVENT, STATUS_EVENT, type InvokeName, type WindowAction } from '@shared/ipc'
+import {
+  invokeChannel,
+  JOBS_EVENT,
+  SETTINGS_EVENT,
+  STATUS_EVENT,
+  type InvokeName,
+  type WindowAction
+} from '@shared/ipc'
 import type { BulkAction, GroupAction, JobAction } from '@shared/types'
 import { isHttpUrl } from '@shared/url'
 import type { Capture } from './capture'
@@ -7,21 +14,42 @@ import type { Engine } from './engine'
 import { extensionDir } from './paths'
 import { isFolder, isId, isValidOptions } from './validate'
 
-const JOB_ACTIONS: JobAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove', 'replace', 'open', 'showInFolder', 'moveTop', 'moveBottom']
+const JOB_ACTIONS: JobAction[] = [
+  'pause',
+  'resume',
+  'retry',
+  'cancel',
+  'remove',
+  'replace',
+  'open',
+  'showInFolder',
+  'moveTop',
+  'moveBottom'
+]
 const GROUP_ACTIONS: GroupAction[] = ['pause', 'resume', 'retry', 'cancel', 'remove']
-const BULK_ACTIONS: BulkAction[] = ['pauseAll', 'resumeAll', 'retryFailed', 'resumeInterrupted', 'keepInterrupted']
+const BULK_ACTIONS: BulkAction[] = [
+  'pauseAll',
+  'resumeAll',
+  'retryFailed',
+  'resumeInterrupted',
+  'keepInterrupted'
+]
 const WINDOW_ACTIONS: WindowAction[] = ['toggleMini', 'closeMini', 'showMain']
 
 function check(ok: boolean, what: string): void {
   if (!ok) throw new Error(`Invalid ${what}`)
 }
 
-
 // Everything from the renderer is untrusted: validate before it reaches the engine or the shell.
-export function registerIpc(engine: Engine, capture: Capture, windowAction: (a: WindowAction) => void): void {
+export function registerIpc(
+  engine: Engine,
+  capture: Capture,
+  windowAction: (a: WindowAction) => void
+): void {
   // every window (main, mini, file popups) mirrors the same state
   const broadcast = (channel: string, payload: unknown): void => {
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(channel, payload)
+    for (const w of BrowserWindow.getAllWindows())
+      if (!w.isDestroyed()) w.webContents.send(channel, payload)
   }
   const handle = (name: InvokeName, fn: (...args: unknown[]) => unknown): void => {
     ipcMain.handle(invokeChannel(name), (_e, ...args) => fn(...args))
@@ -48,7 +76,9 @@ export function registerIpc(engine: Engine, capture: Capture, windowAction: (a: 
     check(r!.choice === undefined || r!.choice === 'video' || r!.choice === 'playlist', 'choice')
     check(
       r!.selectedKeys === undefined ||
-        (Array.isArray(r!.selectedKeys) && r!.selectedKeys.length <= 10_000 && r!.selectedKeys.every((k) => typeof k === 'string')),
+        (Array.isArray(r!.selectedKeys) &&
+          r!.selectedKeys.length <= 10_000 &&
+          r!.selectedKeys.every((k) => typeof k === 'string')),
       'selection'
     )
     check(isValidOptions(r!.options), 'options')
@@ -66,7 +96,11 @@ export function registerIpc(engine: Engine, capture: Capture, windowAction: (a: 
     check(isHttpUrl(r!.url), 'link')
     check(typeof r!.name === 'string' && r!.name.length > 0 && r!.name.length <= 255, 'file name')
     check(isFolder(r!.outDir), 'folder')
-    const added = await engine.addFile({ url: r!.url as string, name: r!.name as string, outDir: r!.outDir as string })
+    const added = await engine.addFile({
+      url: r!.url as string,
+      name: r!.name as string,
+      outDir: r!.outDir as string
+    })
     broadcast(SETTINGS_EVENT, engine.settings()) // the folder is remembered for next time
     return added
   })
@@ -79,7 +113,10 @@ export function registerIpc(engine: Engine, capture: Capture, windowAction: (a: 
   handle('captureDecide', async (id, d) => {
     check(isId(id), 'capture')
     const x = d as Record<string, unknown> | null
-    check(!!x && (x.action === 'download' || x.action === 'browser' || x.action === 'cancel'), 'decision')
+    check(
+      !!x && (x.action === 'download' || x.action === 'browser' || x.action === 'cancel'),
+      'decision'
+    )
     if (x!.action === 'download') {
       check(typeof x!.name === 'string' && x!.name.length > 0 && x!.name.length <= 255, 'file name')
       check(isFolder(x!.outDir), 'folder')
@@ -135,7 +172,9 @@ export function registerIpc(engine: Engine, capture: Capture, windowAction: (a: 
 
   handle('chooseFolder', async () => {
     const win = BrowserWindow.getFocusedWindow() // the main window or a capture popup
-    const opts = { properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
+    const opts = {
+      properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[]
+    }
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return r.canceled ? null : (r.filePaths[0] ?? null)
   })

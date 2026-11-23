@@ -8,13 +8,22 @@ export function isHttpUrl(s: unknown): s is string {
   }
 }
 
-const YOUTUBE_HOSTS = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtu.be'])
+const YOUTUBE_HOSTS = new Set([
+  'youtube.com',
+  'www.youtube.com',
+  'm.youtube.com',
+  'music.youtube.com',
+  'youtu.be'
+])
 
 /** A YouTube link that points at something (video, playlist, shorts, channel), not the home page. */
 export function isYouTubeUrl(url: string): boolean {
   if (!isHttpUrl(url)) return false
   const u = new URL(url)
-  return YOUTUBE_HOSTS.has(u.hostname) && (u.pathname.length > 1 || u.searchParams.has('v') || u.searchParams.has('list'))
+  return (
+    YOUTUBE_HOSTS.has(u.hostname) &&
+    (u.pathname.length > 1 || u.searchParams.has('v') || u.searchParams.has('list'))
+  )
 }
 
 /** A watch link that also carries a playlist: ask "this video or the whole list?" before fetching. */

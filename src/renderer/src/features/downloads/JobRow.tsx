@@ -1,4 +1,16 @@
-import { ArrowDownToLine, ArrowUpToLine, CirclePlay, FolderOpen, MoreHorizontal, Pause, Play, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
+import {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  CirclePlay,
+  FolderOpen,
+  MoreHorizontal,
+  Pause,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+  X
+} from 'lucide-react'
 import { memo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -8,8 +20,20 @@ import { StatusPill } from '@/components/StatusPill'
 import { FileIcon } from '@/components/FileIcon'
 import { Thumbnail } from '@/components/Thumbnail'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import i18n, { jobErrorText, stageText } from '@/i18n'
 import { formatBytes, formatDuration, formatEta, ltr, optionsLabel, percent } from '@/lib/format'
@@ -21,7 +45,15 @@ function act(job: Job, a: JobAction): void {
   window.api.jobAction(job.id, a).catch((e) => toast.error(errorMessage(e)))
 }
 
-function IconAction({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }): React.JSX.Element {
+function IconAction({
+  label,
+  onClick,
+  children
+}: {
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+}): React.JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -59,18 +91,31 @@ function detail(job: Job): { text: string; tone?: 'error' | 'muted' } {
     case 'downloading':
     case 'pausing':
       return {
-        text: [bytesLine(job), p?.speed !== undefined && ltr(`${formatBytes(p.speed)}/s`), formatEta(p?.eta), p?.stage && stageText(p.stage)]
+        text: [
+          bytesLine(job),
+          p?.speed !== undefined && ltr(`${formatBytes(p.speed)}/s`),
+          formatEta(p?.eta),
+          p?.stage && stageText(p.stage)
+        ]
           .filter(Boolean)
           .join(' · ')
       }
     case 'processing':
       return { text: `${p?.stage ? stageText(p.stage) : t('pill.processing')}…` }
     case 'queued':
-      return job.error ? { text: jobErrorText(job.error), tone: 'muted' } : { text: t('job.waitingSlot') }
+      return job.error
+        ? { text: jobErrorText(job.error), tone: 'muted' }
+        : { text: t('job.waitingSlot') }
     case 'paused':
-      return { text: p?.downloaded ? t('job.downloaded', { bytes: bytesLine(job) }) : t('job.notStarted') }
+      return {
+        text: p?.downloaded ? t('job.downloaded', { bytes: bytesLine(job) }) : t('job.notStarted')
+      }
     case 'interrupted':
-      return { text: job.resumeBytes ? t('job.canResume', { size: ltr(formatBytes(job.resumeBytes)) }) : t('job.willRestart') }
+      return {
+        text: job.resumeBytes
+          ? t('job.canResume', { size: ltr(formatBytes(job.resumeBytes)) })
+          : t('job.willRestart')
+      }
     case 'failed':
       return { text: job.error ? jobErrorText(job.error) : t('job.failed'), tone: 'error' }
     case 'cancelled':
@@ -78,7 +123,9 @@ function detail(job: Job): { text: string; tone?: 'error' | 'muted' } {
     case 'completed':
       if (job.fileMissing) return { text: t('job.fileMissing'), tone: 'error' }
       if (job.alreadyExisted) return { text: t('job.alreadyExisted') }
-      return { text: job.filePath ? t('job.savedAs', { name: job.filePath.split(/[\\/]/).pop() }) : '' }
+      return {
+        text: job.filePath ? t('job.savedAs', { name: job.filePath.split(/[\\/]/).pop() }) : ''
+      }
   }
 }
 
@@ -103,11 +150,22 @@ function ErrorActions({ job }: { job: Job }): React.JSX.Element {
   return (
     <>
       {job.error?.kind === 'outdated' && (
-        <Button variant="link" size="xs" className="h-auto shrink-0 p-0" disabled={updating} onClick={update}>
+        <Button
+          variant="link"
+          size="xs"
+          className="h-auto shrink-0 p-0"
+          disabled={updating}
+          onClick={update}
+        >
           {updating ? t('job.updating') : t('job.updateYtDlp')}
         </Button>
       )}
-      <Button variant="link" size="xs" className="h-auto shrink-0 p-0 text-muted-foreground" onClick={() => setOpen(true)}>
+      <Button
+        variant="link"
+        size="xs"
+        className="h-auto shrink-0 p-0 text-muted-foreground"
+        onClick={() => setOpen(true)}
+      >
         {t('job.details')}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -116,7 +174,10 @@ function ErrorActions({ job }: { job: Job }): React.JSX.Element {
             <DialogTitle>{t('job.whyFailed')}</DialogTitle>
             <DialogDescription>{job.error && jobErrorText(job.error)}</DialogDescription>
           </DialogHeader>
-          <pre dir="ltr" className="selectable max-h-80 overflow-auto rounded-md bg-muted p-3 text-start text-[11px] leading-relaxed whitespace-pre-wrap">
+          <pre
+            dir="ltr"
+            className="selectable max-h-80 overflow-auto rounded-md bg-muted p-3 text-start text-[11px] leading-relaxed whitespace-pre-wrap"
+          >
             {job.error?.details || t('job.noDetails')}
           </pre>
         </DialogContent>
@@ -143,14 +204,27 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
   const d = detail(job)
   const meta = (
     job.file
-      ? [hostOf(job.url), job.file.resumable ? t('file.connections', { count: job.file.connections }) : t('file.oneConnection')]
-      : [job.uploader, optionsLabel(job.options), job.durationSec !== undefined && formatDuration(job.durationSec)]
+      ? [
+          hostOf(job.url),
+          job.file.resumable
+            ? t('file.connections', { count: job.file.connections })
+            : t('file.oneConnection')
+        ]
+      : [
+          job.uploader,
+          optionsLabel(job.options),
+          job.durationSec !== undefined && formatDuration(job.durationSec)
+        ]
   ).filter(Boolean)
   const movable = job.status === 'queued' || job.status === 'paused' || job.status === 'interrupted'
 
   return (
     <li className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150 hover:bg-muted/50">
-      {job.file ? <FileIcon name={job.file.name} className="w-24" /> : <Thumbnail src={job.thumbnail} className="w-24" />}
+      {job.file ? (
+        <FileIcon name={job.file.name} className="w-24" />
+      ) : (
+        <Thumbnail src={job.thumbnail} className="w-24" />
+      )}
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex items-center gap-2">
           <p className="truncate text-[13px] font-medium" title={job.title} dir="auto">
@@ -161,13 +235,23 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
         <p className="truncate text-[12px] text-muted-foreground">{meta.join(' · ')}</p>
         {job.status !== 'completed' && job.status !== 'cancelled' && (
           <ProgressBar
-            value={job.status === 'starting' && !job.progress ? undefined : (pct ?? (active ? undefined : 0))}
+            value={
+              job.status === 'starting' && !job.progress
+                ? undefined
+                : (pct ?? (active ? undefined : 0))
+            }
             tone={tone}
             label={t('job.progress', { title: job.title })}
           />
         )}
         <div className="flex min-w-0 items-center gap-2">
-          <p className={cn('truncate text-[12px] tabular-nums', d.tone === 'error' ? 'text-destructive' : 'text-muted-foreground')} title={d.text}>
+          <p
+            className={cn(
+              'truncate text-[12px] tabular-nums',
+              d.tone === 'error' ? 'text-destructive' : 'text-muted-foreground'
+            )}
+            title={d.text}
+          >
             {d.text}
             {job.restartedFromZero && <span className="text-warning"> · {t('job.restarted')}</span>}
           </p>
@@ -200,17 +284,26 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
               <FolderOpen />
             </IconAction>
             {job.alreadyExisted && (
-              <IconAction label={t('job.replace')} onClick={() => confirm(t('job.replaceConfirm', { title: job.title })) && act(job, 'replace')}>
+              <IconAction
+                label={t('job.replace')}
+                onClick={() =>
+                  confirm(t('job.replaceConfirm', { title: job.title })) && act(job, 'replace')
+                }
+              >
                 <RefreshCw />
               </IconAction>
             )}
           </>
         )}
-        {(active || job.status === 'queued' || job.status === 'paused' || job.status === 'interrupted') && job.status !== 'pausing' && (
-          <IconAction label={t('job.cancel')} onClick={() => act(job, 'cancel')}>
-            <X />
-          </IconAction>
-        )}
+        {(active ||
+          job.status === 'queued' ||
+          job.status === 'paused' ||
+          job.status === 'interrupted') &&
+          job.status !== 'pausing' && (
+            <IconAction label={t('job.cancel')} onClick={() => act(job, 'cancel')}>
+              <X />
+            </IconAction>
+          )}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={t('job.more')}>
@@ -225,7 +318,11 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
               <ArrowDownToLine /> {t('job.moveBottom')}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem variant="destructive" disabled={active} onSelect={() => act(job, 'remove')}>
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={active}
+              onSelect={() => act(job, 'remove')}
+            >
               <Trash2 /> {t('job.remove')}
             </DropdownMenuItem>
           </DropdownMenuContent>

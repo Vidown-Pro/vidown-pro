@@ -9,7 +9,11 @@ import { runYtDlp } from '../../src/main/engine/ytdlp/process'
 import { DEFAULT_OPTIONS } from '@shared/presets'
 
 const BIN = resolve('resources/bin')
-const tools: ToolPaths = { ytdlp: join(BIN, 'yt-dlp.exe'), binDir: BIN, deno: join(BIN, 'deno.exe') }
+const tools: ToolPaths = {
+  ytdlp: join(BIN, 'yt-dlp.exe'),
+  binDir: BIN,
+  deno: join(BIN, 'deno.exe')
+}
 const ZOO = 'https://www.youtube.com/watch?v=jNQXAC9IVRw' // 19 s
 const BBB = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' // large 4K video
 const dirs: string[] = []
@@ -26,7 +30,11 @@ afterAll(async () => {
 describe('yt-dlp smoke', () => {
   it('downloads a short audio file', async () => {
     const ctx = { tools, ...(await workDir()) }
-    const args = buildDownloadArgs(ZOO, { ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'm4a' }, ctx)
+    const args = buildDownloadArgs(
+      ZOO,
+      { ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'm4a' },
+      ctx
+    )
     const events: OutputEvent[] = []
     const r = await runYtDlp(tools.ytdlp, args, (l) => {
       const e = parseLine(l)
@@ -42,7 +50,11 @@ describe('yt-dlp smoke', () => {
   it('reports the real path for a title with a Windows-illegal character', async () => {
     // "Default Cube: the Interview" is saved as "Default Cube： the Interview.m4a"
     const ctx = { tools, ...(await workDir()) }
-    const args = buildDownloadArgs('https://www.youtube.com/shorts/YsKxkP_kGbE', { ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'm4a' }, ctx)
+    const args = buildDownloadArgs(
+      'https://www.youtube.com/shorts/YsKxkP_kGbE',
+      { ...DEFAULT_OPTIONS, mode: 'audio', audioFormat: 'm4a' },
+      ctx
+    )
     let path = ''
     const r = await runYtDlp(tools.ytdlp, args, (l) => {
       const e = parseLine(l)
@@ -55,7 +67,11 @@ describe('yt-dlp smoke', () => {
 
   it('resumes after kill', async () => {
     const ctx = { tools, ...(await workDir()) }
-    const args = buildDownloadArgs(BBB, { ...DEFAULT_OPTIONS, maxHeight: 1080, container: 'mp4' }, ctx)
+    const args = buildDownloadArgs(
+      BBB,
+      { ...DEFAULT_OPTIONS, maxHeight: 1080, container: 'mp4' },
+      ctx
+    )
     args.splice(args.indexOf('--'), 0, '--limit-rate', '1M')
 
     const first = runYtDlp(tools.ytdlp, args, (l) => {

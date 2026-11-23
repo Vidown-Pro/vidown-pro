@@ -31,11 +31,15 @@ export function FilterBar({ jobs, filter, onFilter, query, onQuery }: Props): Re
             onClick={() => onFilter(id)}
             className={cn(
               'flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              filter === id ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+              filter === id
+                ? 'bg-accent text-accent-foreground'
+                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
             )}
           >
             {t(`filter.${id}`)}
-            {counts[id] > 0 && <span className="text-[11px] opacity-70 tabular-nums">{counts[id]}</span>}
+            {counts[id] > 0 && (
+              <span className="text-[11px] opacity-70 tabular-nums">{counts[id]}</span>
+            )}
           </button>
         ))}
       </div>
@@ -45,7 +49,10 @@ export function FilterBar({ jobs, filter, onFilter, query, onQuery }: Props): Re
         </Button>
       )}
       <div className="relative ms-auto w-56">
-        <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+        />
         <Input
           aria-label={t('filter.search')}
           placeholder={t('filter.searchPlaceholder')}

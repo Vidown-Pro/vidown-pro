@@ -10,4 +10,3 @@ export function formatBytes(n: number): string {
   }
   return `${v.toFixed(1)} ${UNITS[i]}`
 }
-

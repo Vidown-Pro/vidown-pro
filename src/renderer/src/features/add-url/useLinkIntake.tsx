@@ -4,7 +4,11 @@ import i18n from '@/i18n'
 import { linkFromDrop, shouldOfferClipboard } from '@/lib/links'
 
 /** When the window gains focus, offer a freshly copied YouTube link (once per link). */
-export function useClipboardOffer(enabled: boolean, jobUrls: string[], onAdd: (url: string) => void): void {
+export function useClipboardOffer(
+  enabled: boolean,
+  jobUrls: string[],
+  onAdd: (url: string) => void
+): void {
   const last = useRef<string | undefined>(undefined)
   const latest = useRef({ jobUrls, onAdd })
   useEffect(() => {

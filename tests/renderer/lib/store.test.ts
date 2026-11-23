@@ -13,7 +13,10 @@ const base = (): AppState => ({
 
 describe('applyPatch', () => {
   it('replaces upserted jobs, adds new ones and drops removed ones', () => {
-    const next = applyPatch(base(), { upsert: [mkJob(2, { status: 'downloading' }), mkJob(3)], remove: ['j1'] })
+    const next = applyPatch(base(), {
+      upsert: [mkJob(2, { status: 'downloading' }), mkJob(3)],
+      remove: ['j1']
+    })
     expect(next.jobs.map((j) => [j.id, j.status])).toEqual([
       ['j2', 'downloading'],
       ['j3', 'queued']

@@ -12,7 +12,10 @@ export function InterruptedBanner({ state }: { state: AppState }): React.JSX.Ele
   const queued = state.jobs.some((j) => j.status === 'queued')
   if (dismissed || !state.status.interruptedOnStartup || !waiting) return null
   return (
-    <div role="status" className="mx-3 mt-2 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[13px]">
+    <div
+      role="status"
+      className="mx-3 mt-2 flex items-center gap-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[13px]"
+    >
       <TriangleAlert aria-hidden className="size-4 shrink-0 text-warning" />
       <span className="flex-1">
         {t('banner.interrupted', { count: waiting })}

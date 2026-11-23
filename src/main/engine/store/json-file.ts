@@ -8,7 +8,11 @@ async function parse<T>(file: string): Promise<T | undefined> {
   }
 }
 
-const exists = (file: string): Promise<boolean> => access(file).then(() => true, () => false)
+const exists = (file: string): Promise<boolean> =>
+  access(file).then(
+    () => true,
+    () => false
+  )
 
 export async function readJson<T>(file: string, fallback: T): Promise<T> {
   const value = (await parse<T>(file)) ?? (await parse<T>(file + '.bak'))

@@ -4,7 +4,13 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { AppState, Settings } from '@shared/types'
 import { Button } from '@/components/ui/button'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { presetName } from '@/i18n'
 import { useBrowserSeen } from '@/lib/browser'
@@ -16,7 +22,15 @@ function save(patch: Partial<Settings>): void {
   saveSettings(patch).catch((e) => toast.error(errorMessage(e)))
 }
 
-function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }): React.JSX.Element {
+function Row({
+  title,
+  hint,
+  children
+}: {
+  title: string
+  hint?: string
+  children: React.ReactNode
+}): React.JSX.Element {
   return (
     <div className="flex items-center justify-between gap-6 py-3">
       <div className="min-w-0 space-y-0.5">
@@ -28,16 +42,34 @@ function Row({ title, hint, children }: { title: string; hint?: string; children
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }): React.JSX.Element {
+function Section({
+  title,
+  children
+}: {
+  title: string
+  children: React.ReactNode
+}): React.JSX.Element {
   return (
     <section className="space-y-1">
-      <h2 className="text-[12px] font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
+      <h2 className="text-[12px] font-semibold tracking-wide text-muted-foreground uppercase">
+        {title}
+      </h2>
       <div className="divide-y rounded-lg border bg-card px-4">{children}</div>
     </section>
   )
 }
 
-function Segmented<T extends string | number>({ value, items, onChange, label }: { value: T; items: { value: T; label: string }[]; onChange: (v: T) => void; label: string }): React.JSX.Element {
+function Segmented<T extends string | number>({
+  value,
+  items,
+  onChange,
+  label
+}: {
+  value: T
+  items: { value: T; label: string }[]
+  onChange: (v: T) => void
+  label: string
+}): React.JSX.Element {
   return (
     <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-lg bg-muted p-1">
       {items.map((i) => (
@@ -49,7 +81,9 @@ function Segmented<T extends string | number>({ value, items, onChange, label }:
           onClick={() => onChange(i.value)}
           className={cn(
             'h-7 min-w-9 rounded-md px-2.5 text-[12px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-            value === i.value ? 'bg-background shadow-sm' : 'text-muted-foreground hover:text-foreground'
+            value === i.value
+              ? 'bg-background shadow-sm'
+              : 'text-muted-foreground hover:text-foreground'
           )}
         >
           {i.label}
@@ -74,7 +108,12 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
     setUpdating(true)
     try {
       const r = await window.api.updateYtDlp()
-      if (r.ok) toast.success(r.version === tools.ytdlp ? t('settings.upToDate', { version: r.version }) : t('settings.updated', { version: r.version }))
+      if (r.ok)
+        toast.success(
+          r.version === tools.ytdlp
+            ? t('settings.upToDate', { version: r.version })
+            : t('settings.updated', { version: r.version })
+        )
       else toast.error(r.message)
     } catch (e) {
       toast.error(errorMessage(e))
@@ -123,27 +162,45 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
             />
           </Row>
           <Row title={t('settings.speed')} hint={t('settings.speedHint')}>
-            <Select value={String(s.speedLimitKBps)} onValueChange={(v) => save({ speedLimitKBps: Number(v) })}>
+            <Select
+              value={String(s.speedLimitKBps)}
+              onValueChange={(v) => save({ speedLimitKBps: Number(v) })}
+            >
               <SelectTrigger className="h-8 w-32" aria-label={t('settings.speed')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {[0, 256, 512, 1024, 2048, 5120, 10240].map((k) => (
                   <SelectItem key={k} value={String(k)}>
-                    {k === 0 ? t('settings.unlimited') : k < 1024 ? `${k} KB/s` : `${k / 1024} MB/s`}
+                    {k === 0
+                      ? t('settings.unlimited')
+                      : k < 1024
+                        ? `${k} KB/s`
+                        : `${k / 1024} MB/s`}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Row>
           <Row title={t('settings.playlistFolders')} hint={t('settings.playlistFoldersHint')}>
-            <Switch checked={s.playlistSubfolder} onCheckedChange={(playlistSubfolder) => save({ playlistSubfolder })} aria-label={t('settings.playlistFolders')} />
+            <Switch
+              checked={s.playlistSubfolder}
+              onCheckedChange={(playlistSubfolder) => save({ playlistSubfolder })}
+              aria-label={t('settings.playlistFolders')}
+            />
           </Row>
           <Row title={t('settings.numberFiles')} hint={t('settings.numberFilesHint')}>
-            <Switch checked={s.numberPlaylistFiles} onCheckedChange={(numberPlaylistFiles) => save({ numberPlaylistFiles })} aria-label={t('settings.numberFiles')} />
+            <Switch
+              checked={s.numberPlaylistFiles}
+              onCheckedChange={(numberPlaylistFiles) => save({ numberPlaylistFiles })}
+              aria-label={t('settings.numberFiles')}
+            />
           </Row>
           <Row title={t('settings.retries')} hint={t('settings.retriesHint')}>
-            <Select value={String(s.autoRetries)} onValueChange={(v) => save({ autoRetries: Number(v) })}>
+            <Select
+              value={String(s.autoRetries)}
+              onValueChange={(v) => save({ autoRetries: Number(v) })}
+            >
               <SelectTrigger className="h-8 w-24" aria-label={t('settings.retries')}>
                 <SelectValue />
               </SelectTrigger>
@@ -160,7 +217,11 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
 
         <Section title={t('settings.files')}>
           <Row title={t('settings.fileFolder')} hint={s.fileDownloadDir}>
-            <Button variant="outline" size="sm" onClick={() => void chooseFolder('fileDownloadDir')}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void chooseFolder('fileDownloadDir')}
+            >
               <FolderOpen aria-hidden /> {t('settings.change')}
             </Button>
           </Row>
@@ -184,7 +245,11 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
           </Row>
           <Row
             title={t('browser.extension')}
-            hint={seenAt ? t('browser.connected', { when: new Date(seenAt).toLocaleString(i18n.language) }) : t('browser.notSetUp')}
+            hint={
+              seenAt
+                ? t('browser.connected', { when: new Date(seenAt).toLocaleString(i18n.language) })
+                : t('browser.notSetUp')
+            }
           >
             <BrowserSetupButtons />
           </Row>
@@ -215,20 +280,43 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
             />
           </Row>
           <Row title={t('settings.tray')} hint={t('settings.trayHint')}>
-            <Switch checked={s.closeToTray} onCheckedChange={(closeToTray) => save({ closeToTray })} aria-label={t('settings.tray')} />
+            <Switch
+              checked={s.closeToTray}
+              onCheckedChange={(closeToTray) => save({ closeToTray })}
+              aria-label={t('settings.tray')}
+            />
           </Row>
           <Row title={t('settings.clipboard')} hint={t('settings.clipboardHint')}>
-            <Switch checked={s.watchClipboard} onCheckedChange={(watchClipboard) => save({ watchClipboard })} aria-label={t('settings.clipboard')} />
+            <Switch
+              checked={s.watchClipboard}
+              onCheckedChange={(watchClipboard) => save({ watchClipboard })}
+              aria-label={t('settings.clipboard')}
+            />
           </Row>
           <Row title={t('settings.notifications')} hint={t('settings.notificationsHint')}>
-            <Switch checked={s.notifications} onCheckedChange={(notifications) => save({ notifications })} aria-label={t('settings.notifications')} />
+            <Switch
+              checked={s.notifications}
+              onCheckedChange={(notifications) => save({ notifications })}
+              aria-label={t('settings.notifications')}
+            />
           </Row>
         </Section>
 
         <Section title={t('settings.tools')}>
-          <Row title="yt-dlp" hint={tools.ytdlp ? t('settings.ytdlpHint', { version: tools.ytdlp }) : t('settings.checkingVersion')}>
+          <Row
+            title="yt-dlp"
+            hint={
+              tools.ytdlp
+                ? t('settings.ytdlpHint', { version: tools.ytdlp })
+                : t('settings.checkingVersion')
+            }
+          >
             <Button variant="outline" size="sm" disabled={updating} onClick={updateYtDlp}>
-              {updating ? <Loader2 aria-hidden className="animate-spin" /> : <RefreshCw aria-hidden />}
+              {updating ? (
+                <Loader2 aria-hidden className="animate-spin" />
+              ) : (
+                <RefreshCw aria-hidden />
+              )}
               {updating ? t('settings.updating') : t('settings.updateYtDlp')}
             </Button>
           </Row>

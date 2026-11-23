@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { buildDownloadArgs, buildPreviewArgs, perDownloadRate, type DownloadCtx, type ToolPaths } from '../../../../src/main/engine/ytdlp/args'
+import {
+  buildDownloadArgs,
+  buildPreviewArgs,
+  perDownloadRate,
+  type DownloadCtx,
+  type ToolPaths
+} from '../../../../src/main/engine/ytdlp/args'
 import type { DownloadOptions } from '@shared/types'
 
 const t: ToolPaths = { ytdlp: 'Y', binDir: 'B', deno: 'B\\deno.exe' }
@@ -16,13 +22,15 @@ const video = (o: Partial<DownloadOptions> = {}): DownloadOptions => ({
 })
 const audio = (o: Partial<DownloadOptions> = {}): DownloadOptions => video({ mode: 'audio', ...o })
 
-const pairs = (args: string[], flag: string): string[] => args.flatMap((a, i) => (a === flag ? [args[i + 1]] : []))
+const pairs = (args: string[], flag: string): string[] =>
+  args.flatMap((a, i) => (a === flag ? [args[i + 1]] : []))
 const pair = (args: string[], flag: string): string | undefined => pairs(args, flag)[0]
 
 describe('buildDownloadArgs base', () => {
   const a = buildDownloadArgs(U, video(), ctx)
   it('wires tools, paths and output parsing', () => {
-    for (const f of ['--newline', '--progress', '--windows-filenames', '--no-playlist']) expect(a).toContain(f)
+    for (const f of ['--newline', '--progress', '--windows-filenames', '--no-playlist'])
+      expect(a).toContain(f)
     expect(pair(a, '--color')).toBe('never')
     expect(pair(a, '--ffmpeg-location')).toBe('B')
     expect(pair(a, '--js-runtimes')).toBe('deno:B\\deno.exe')
@@ -32,7 +40,10 @@ describe('buildDownloadArgs base', () => {
       'download:@@P %(progress)j',
       'postprocess:@@PP %(progress.status)s %(progress.postprocessor)s'
     ])
-    expect(pairs(a, '--print')).toEqual(['before_dl:@@FMT %(format_id)s', 'after_move:@@FILE %(filepath)s'])
+    expect(pairs(a, '--print')).toEqual([
+      'before_dl:@@FMT %(format_id)s',
+      'after_move:@@FILE %(filepath)s'
+    ])
   })
   it('forces UTF-8 output so non-ASCII filenames print intact', () => {
     // real bug: without it yt-dlp.exe dropped "：" from "Default Cube： the Interview.m4a"
@@ -139,11 +150,23 @@ describe('subtitles', () => {
   })
   it('WebM embeds vtt subtitles (it cannot hold srt)', () => {
     // review minor #1: WebM + embed left a separate .srt file next to the video
-    expect(pair(buildDownloadArgs(U, video({ container: 'webm', subtitles: subs({}) }), ctx), '--convert-subs')).toBe('vtt')
-    expect(pair(buildDownloadArgs(U, video({ container: 'webm', subtitles: subs({ embed: false }) }), ctx), '--convert-subs')).toBe('srt')
+    expect(
+      pair(
+        buildDownloadArgs(U, video({ container: 'webm', subtitles: subs({}) }), ctx),
+        '--convert-subs'
+      )
+    ).toBe('vtt')
+    expect(
+      pair(
+        buildDownloadArgs(U, video({ container: 'webm', subtitles: subs({ embed: false }) }), ctx),
+        '--convert-subs'
+      )
+    ).toBe('srt')
   })
   it('adds auto subs when asked', () => {
-    expect(buildDownloadArgs(U, video({ subtitles: subs({ includeAuto: true }) }), ctx)).toContain('--write-auto-subs')
+    expect(buildDownloadArgs(U, video({ subtitles: subs({ includeAuto: true }) }), ctx)).toContain(
+      '--write-auto-subs'
+    )
   })
   it('saves a file instead of embedding', () => {
     const a = buildDownloadArgs(U, video({ subtitles: subs({ embed: false }) }), ctx)
@@ -158,7 +181,9 @@ describe('subtitles', () => {
 
 describe('speed limit (#7)', () => {
   it('passes the per-download rate to yt-dlp', () => {
-    expect(pair(buildDownloadArgs(U, video(), { ...ctx, rateLimit: '512K' }), '--limit-rate')).toBe('512K')
+    expect(pair(buildDownloadArgs(U, video(), { ...ctx, rateLimit: '512K' }), '--limit-rate')).toBe(
+      '512K'
+    )
     expect(buildDownloadArgs(U, video(), ctx)).not.toContain('--limit-rate')
   })
   it('splits the total cap across the simultaneous-download limit so the total never exceeds it', () => {
@@ -190,17 +215,31 @@ describe('SponsorBlock (#5)', () => {
 
 describe('resume and overwrite', () => {
   it('pins the recorded format with the rule as fallback', () => {
-    expect(pair(buildDownloadArgs(U, video(), { ...ctx, formatId: '299+258' }), '-f')).toBe('299+258/bv*+ba/b')
-    expect(pair(buildDownloadArgs(U, video({ container: 'webm' }), { ...ctx, formatId: '299+258' }), '-f')).toBe(
-      '299+258/bv*[ext=webm]+ba[ext=webm]/b[ext=webm]'
+    expect(pair(buildDownloadArgs(U, video(), { ...ctx, formatId: '299+258' }), '-f')).toBe(
+      '299+258/bv*+ba/b'
     )
-    expect(pair(buildDownloadArgs(U, audio({ audioFormat: 'm4a' }), { ...ctx, formatId: '140' }), '-f')).toBe('140/ba[ext=m4a]/ba')
+    expect(
+      pair(
+        buildDownloadArgs(U, video({ container: 'webm' }), { ...ctx, formatId: '299+258' }),
+        '-f'
+      )
+    ).toBe('299+258/bv*[ext=webm]+ba[ext=webm]/b[ext=webm]')
+    expect(
+      pair(buildDownloadArgs(U, audio({ audioFormat: 'm4a' }), { ...ctx, formatId: '140' }), '-f')
+    ).toBe('140/ba[ext=m4a]/ba')
   })
   it('uses the job output template when given', () => {
-    expect(pair(buildDownloadArgs(U, video(), { ...ctx, outputTemplate: '%(title)s [%(id)s].%(ext)s' }), '-o')).toBe('%(title)s [%(id)s].%(ext)s')
+    expect(
+      pair(
+        buildDownloadArgs(U, video(), { ...ctx, outputTemplate: '%(title)s [%(id)s].%(ext)s' }),
+        '-o'
+      )
+    ).toBe('%(title)s [%(id)s].%(ext)s')
   })
   it('forces overwrite only for Replace', () => {
-    expect(buildDownloadArgs(U, video(), { ...ctx, forceOverwrite: true })).toContain('--force-overwrites')
+    expect(buildDownloadArgs(U, video(), { ...ctx, forceOverwrite: true })).toContain(
+      '--force-overwrites'
+    )
     expect(buildDownloadArgs(U, video(), ctx)).not.toContain('--force-overwrites')
   })
 })

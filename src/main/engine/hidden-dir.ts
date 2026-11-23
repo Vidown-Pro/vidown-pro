@@ -7,6 +7,7 @@ const done = new Set<string>()
 export async function ensureHiddenDir(dir: string): Promise<void> {
   if (done.has(dir.toLowerCase())) return
   await mkdir(dir, { recursive: true })
-  if (process.platform === 'win32') await new Promise((r) => execFile('attrib', ['+h', dir], { windowsHide: true }, r))
+  if (process.platform === 'win32')
+    await new Promise((r) => execFile('attrib', ['+h', dir], { windowsHide: true }, r))
   done.add(dir.toLowerCase())
 }

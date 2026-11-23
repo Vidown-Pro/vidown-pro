@@ -6,7 +6,14 @@ import type { DownloadOptions, HeightOption, JobError, Preview, Settings } from 
 import { jobErrorText } from '@/i18n'
 import { DEFAULT_OPTIONS } from '@shared/presets'
 import { Button } from '@/components/ui/button'
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle
+} from '@/components/ui/sheet'
 import { Skeleton } from '@/components/ui/skeleton'
 import { saveSettings } from '@/lib/store'
 import { errorMessage } from '@/lib/utils'
@@ -18,16 +25,31 @@ export interface PreviewRequest {
   url: string
   choice?: 'video' | 'playlist'
 }
-type Load = { status: 'loading' } | { status: 'error'; error: JobError } | { status: 'ready'; preview: Preview }
+type Load =
+  | { status: 'loading' }
+  | { status: 'error'; error: JobError }
+  | { status: 'ready'; preview: Preview }
 
 // A playlist's quality is a rule for every video ("720p or the best below it").
-const PLAYLIST_HEIGHTS: HeightOption[] = [2160, 1440, 1080, 720, 480, 360].map((height) => ({ height }))
+const PLAYLIST_HEIGHTS: HeightOption[] = [2160, 1440, 1080, 720, 480, 360].map((height) => ({
+  height
+}))
 
 function initialOptions(s: Settings): DownloadOptions {
-  return s.lastOptions ?? s.presets.find((p) => p.id === s.defaultPresetId)?.options ?? DEFAULT_OPTIONS
+  return (
+    s.lastOptions ?? s.presets.find((p) => p.id === s.defaultPresetId)?.options ?? DEFAULT_OPTIONS
+  )
 }
 
-export function PreviewSheet({ request, settings, onClose }: { request: PreviewRequest | null; settings: Settings; onClose: () => void }): React.JSX.Element {
+export function PreviewSheet({
+  request,
+  settings,
+  onClose
+}: {
+  request: PreviewRequest | null
+  settings: Settings
+  onClose: () => void
+}): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const [load, setLoad] = useState<Load>({ status: 'loading' })
   const [options, setOptions] = useState<DownloadOptions>(() => initialOptions(settings))
@@ -51,11 +73,16 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
         if (!r.ok) return setLoad({ status: 'error', error: r.error })
         setLoad({ status: 'ready', preview: r.preview })
         // "only new videos": anything downloaded before starts unchecked
-        if (r.preview.kind === 'playlist') setSelected(new Set(r.preview.entries.filter((e) => !e.downloadedAt).map((e) => e.key)))
+        if (r.preview.kind === 'playlist')
+          setSelected(new Set(r.preview.entries.filter((e) => !e.downloadedAt).map((e) => e.key)))
       })
       .catch((e) => {
         finished = true
-        if (live) setLoad({ status: 'error', error: { kind: 'unknown', message: errorMessage(e), details: '' } })
+        if (live)
+          setLoad({
+            status: 'error',
+            error: { kind: 'unknown', message: errorMessage(e), details: '' }
+          })
       })
     return () => {
       live = false
@@ -68,7 +95,9 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
 
   const preview = load.status === 'ready' ? load.preview : null
   const savePreset = (name: string): void => {
-    saveSettings({ presets: [...settings.presets, { id: crypto.randomUUID(), name, builtIn: false, options }] })
+    saveSettings({
+      presets: [...settings.presets, { id: crypto.randomUUID(), name, builtIn: false, options }]
+    })
       .then(() => toast.success(t('preview.presetSaved', { name })))
       .catch((e) => toast.error(errorMessage(e)))
   }
@@ -78,8 +107,16 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
     if (!request || !preview) return
     setBusy(true)
     try {
-      const selectedKeys = preview.kind === 'playlist' ? preview.entries.filter((e) => selected.has(e.key)).map((e) => e.key) : undefined
-      const r = await window.api.addJobs({ url: request.url, choice: request.choice, options, selectedKeys })
+      const selectedKeys =
+        preview.kind === 'playlist'
+          ? preview.entries.filter((e) => selected.has(e.key)).map((e) => e.key)
+          : undefined
+      const r = await window.api.addJobs({
+        url: request.url,
+        choice: request.choice,
+        options,
+        selectedKeys
+      })
       void saveSettings({ lastOptions: options })
       if (r.added) toast.success(t('preview.added', { count: r.added }))
       if (r.duplicates) toast.info(t('preview.duplicate', { count: r.duplicates }))
@@ -93,9 +130,14 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
 
   return (
     <Sheet open={!!request} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent side={i18n.dir() === 'rtl' ? 'left' : 'right'} className="flex w-115 flex-col gap-0 sm:max-w-115">
+      <SheetContent
+        side={i18n.dir() === 'rtl' ? 'left' : 'right'}
+        className="flex w-115 flex-col gap-0 sm:max-w-115"
+      >
         <SheetHeader className="border-b">
-          <SheetTitle>{preview?.kind === 'playlist' ? t('preview.newPlaylist') : t('preview.newDownload')}</SheetTitle>
+          <SheetTitle>
+            {preview?.kind === 'playlist' ? t('preview.newPlaylist') : t('preview.newDownload')}
+          </SheetTitle>
           <SheetDescription className="truncate" dir="ltr">
             {request?.url}
           </SheetDescription>
@@ -144,7 +186,14 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
           {preview?.kind === 'playlist' && (
             <div className="space-y-5">
               <PlaylistPreview playlist={preview} selected={selected} onChange={setSelected} />
-              <OptionsPanel options={options} onChange={setOptions} heights={PLAYLIST_HEIGHTS} showSizes={false} presets={settings.presets} onSavePreset={savePreset} />
+              <OptionsPanel
+                options={options}
+                onChange={setOptions}
+                heights={PLAYLIST_HEIGHTS}
+                showSizes={false}
+                presets={settings.presets}
+                onSavePreset={savePreset}
+              />
             </div>
           )}
         </div>
@@ -152,7 +201,9 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
         <SheetFooter className="border-t">
           <Button disabled={!preview || busy || count === 0} onClick={download} className="w-full">
             <Download aria-hidden />
-            {preview?.kind === 'playlist' ? t('preview.downloadN', { count }) : t('preview.download')}
+            {preview?.kind === 'playlist'
+              ? t('preview.downloadN', { count })
+              : t('preview.download')}
           </Button>
         </SheetFooter>
       </SheetContent>

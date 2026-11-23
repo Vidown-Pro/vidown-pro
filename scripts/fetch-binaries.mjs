@@ -2,7 +2,17 @@
 // A tool is fetched again only when its pinned URL changes (recorded in resources/bin/sources.json).
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -72,7 +82,12 @@ for (const { files, url, sha256, dlls } of sources) {
       const zip = join(work, 'download.zip')
       writeFileSync(zip, data)
       // Windows' own bsdtar reads zips; Git Bash's GNU tar would treat "C:" as a remote host
-      execFileSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), ['-xf', zip, '-C', work])
+      execFileSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), [
+        '-xf',
+        zip,
+        '-C',
+        work
+      ])
       for (const f of files) {
         const found = findFile(work, f)
         if (!found) throw new Error(`${f} not found in ${url}`)
@@ -82,7 +97,8 @@ for (const { files, url, sha256, dlls } of sources) {
         // DLLs from an older build would sit unused next to the new ones
         for (const f of readdirSync(bin)) if (f.toLowerCase().endsWith('.dll')) rmSync(join(bin, f))
         const dir = dirname(findFile(work, files[0]))
-        for (const f of readdirSync(dir)) if (f.toLowerCase().endsWith('.dll')) copyFileSync(join(dir, f), join(bin, f))
+        for (const f of readdirSync(dir))
+          if (f.toLowerCase().endsWith('.dll')) copyFileSync(join(dir, f), join(bin, f))
       }
     } finally {
       rmSync(work, { recursive: true, force: true })

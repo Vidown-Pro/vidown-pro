@@ -18,7 +18,10 @@ export function StatusBar({ state }: { state: AppState }): React.JSX.Element {
   return (
     <footer className="flex h-10 shrink-0 items-center gap-4 border-t bg-background px-4 text-[12px] text-muted-foreground">
       <span className="flex items-center gap-1.5">
-        <span aria-hidden className={cn('size-2 rounded-full', online ? 'bg-success' : 'bg-destructive')} />
+        <span
+          aria-hidden
+          className={cn('size-2 rounded-full', online ? 'bg-success' : 'bg-destructive')}
+        />
         {online ? t('status.online') : t('status.offline')}
       </span>
       <span className="flex items-center gap-1 tabular-nums" dir="ltr">
@@ -30,10 +33,20 @@ export function StatusBar({ state }: { state: AppState }): React.JSX.Element {
         <Button variant="ghost" size="xs" onClick={() => window.api.windowAction('toggleMini')}>
           <PictureInPicture2 aria-hidden /> {t('status.mini')}
         </Button>
-        <Button variant="ghost" size="xs" disabled={!active.length && !queued} onClick={() => window.api.bulkAction('pauseAll')}>
+        <Button
+          variant="ghost"
+          size="xs"
+          disabled={!active.length && !queued}
+          onClick={() => window.api.bulkAction('pauseAll')}
+        >
           <Pause aria-hidden /> {t('status.pauseAll')}
         </Button>
-        <Button variant="ghost" size="xs" disabled={!resumable} onClick={() => window.api.bulkAction('resumeAll')}>
+        <Button
+          variant="ghost"
+          size="xs"
+          disabled={!resumable}
+          onClick={() => window.api.bulkAction('resumeAll')}
+        >
           <Play aria-hidden className="rtl:-scale-x-100" /> {t('status.resumeAll')}
         </Button>
       </div>

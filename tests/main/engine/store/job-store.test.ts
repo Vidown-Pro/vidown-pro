@@ -7,7 +7,8 @@ import type { Job } from '@shared/types'
 import { mkJob } from '../../../helpers/jobs'
 
 let dir: string
-const readJobs = async (): Promise<Job[]> => JSON.parse(await readFile(join(dir, 'jobs.json'), 'utf8')).jobs
+const readJobs = async (): Promise<Job[]> =>
+  JSON.parse(await readFile(join(dir, 'jobs.json'), 'utf8')).jobs
 
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'ytd-store-'))
@@ -83,7 +84,11 @@ describe('JobStore', () => {
     expect(seen).toHaveBeenCalledTimes(1)
     const patch = seen.mock.calls[0][0]
     expect(patch.upsert).toHaveLength(1)
-    expect(patch.upsert[0]).toMatchObject({ id: 'j1', status: 'downloading', progress: { downloaded: 5 } })
+    expect(patch.upsert[0]).toMatchObject({
+      id: 'j1',
+      status: 'downloading',
+      progress: { downloaded: 5 }
+    })
     expect(patch.remove).toEqual([])
   })
 
@@ -101,7 +106,10 @@ describe('JobStore', () => {
 
   it('findCompleted only returns completed jobs with the key', async () => {
     const s = await JobStore.load(dir, 'D:\\V')
-    s.add([mkJob(1, { status: 'failed' }), mkJob(2, { key: 'Youtube:v1', status: 'completed', finishedAt: 5 })])
+    s.add([
+      mkJob(1, { status: 'failed' }),
+      mkJob(2, { key: 'Youtube:v1', status: 'completed', finishedAt: 5 })
+    ])
     expect(s.findCompleted('Youtube:v1')?.id).toBe('j2')
     expect(s.findCompleted('Youtube:v9')).toBeUndefined()
   })

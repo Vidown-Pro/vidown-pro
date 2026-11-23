@@ -31,7 +31,11 @@ export class JobStore {
     private s: Settings
   ) {}
 
-  static async load(dataDir: string, defaultDownloadDir: string, defaultFileDir = defaultDownloadDir): Promise<JobStore> {
+  static async load(
+    dataDir: string,
+    defaultDownloadDir: string,
+    defaultFileDir = defaultDownloadDir
+  ): Promise<JobStore> {
     await mkdir(dataDir, { recursive: true })
     const data = await readJson<JobsFile>(join(dataDir, 'jobs.json'), { jobs: [], groups: [] })
     const saved = await readJson<Partial<Settings>>(join(dataDir, 'settings.json'), {})
@@ -40,7 +44,11 @@ export class JobStore {
     for (const k of ['downloadDir', 'fileDownloadDir'] as const)
       if (saved[k] !== undefined && !isFolder(saved[k])) delete saved[k]
     const custom = (saved.presets ?? []).filter((p) => !p.builtIn)
-    const store = new JobStore(dataDir, { ...defaultSettings(defaultDownloadDir, defaultFileDir), ...saved, presets: [...BUILT_IN_PRESETS, ...custom] })
+    const store = new JobStore(dataDir, {
+      ...defaultSettings(defaultDownloadDir, defaultFileDir),
+      ...saved,
+      presets: [...BUILT_IN_PRESETS, ...custom]
+    })
     for (const j of data.jobs ?? []) store.jobMap.set(j.id, j)
     for (const g of data.groups ?? []) store.groupMap.set(g.id, g)
     return store
@@ -101,14 +109,21 @@ export class JobStore {
 
   setSettings(patch: Partial<Settings>): Settings {
     this.s = { ...this.s, ...patch }
-    this.settingsWrite = writeJsonAtomic(join(this.dir, 'settings.json'), this.s).catch((e) => console.error('settings.json write failed', e))
+    this.settingsWrite = writeJsonAtomic(join(this.dir, 'settings.json'), this.s).catch((e) =>
+      console.error('settings.json write failed', e)
+    )
     return this.s
   }
 
   findCompleted(key: string): Job | undefined {
     let best: Job | undefined
     for (const j of this.jobMap.values())
-      if (j.key === key && j.status === 'completed' && (!best || (j.finishedAt ?? 0) > (best.finishedAt ?? 0))) best = j
+      if (
+        j.key === key &&
+        j.status === 'completed' &&
+        (!best || (j.finishedAt ?? 0) > (best.finishedAt ?? 0))
+      )
+        best = j
     return best
   }
 
@@ -134,9 +149,10 @@ export class JobStore {
 
   private writeJobs(): Promise<void> {
     this.saveQueued = undefined
-    return writeJsonAtomic(join(this.dir, 'jobs.json'), { jobs: this.jobs(), groups: this.groups() }).catch((e) =>
-      console.error('jobs.json write failed', e)
-    )
+    return writeJsonAtomic(join(this.dir, 'jobs.json'), {
+      jobs: this.jobs(),
+      groups: this.groups()
+    }).catch((e) => console.error('jobs.json write failed', e))
   }
 
   private saveSoon(): void {
@@ -158,6 +174,7 @@ export class JobStore {
     this.changed.clear()
     this.removed.clear()
     this.groupsChanged = false
-    if (patch.upsert.length || patch.remove.length || patch.groups) for (const cb of this.listeners) cb(patch)
+    if (patch.upsert.length || patch.remove.length || patch.groups)
+      for (const cb of this.listeners) cb(patch)
   }
 }

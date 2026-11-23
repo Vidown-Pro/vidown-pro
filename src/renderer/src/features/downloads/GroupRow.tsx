@@ -1,12 +1,27 @@
 import { useState } from 'react'
-import { ChevronRight, ListVideo, MoreHorizontal, Pause, Play, RefreshCw, RotateCcw, Trash2, X } from 'lucide-react'
+import {
+  ChevronRight,
+  ListVideo,
+  MoreHorizontal,
+  Pause,
+  Play,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+  X
+} from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Group, GroupAction, Job } from '@shared/types'
 import { ProgressBar } from '@/components/ProgressBar'
 import { Thumbnail } from '@/components/Thumbnail'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import i18n from '@/i18n'
 import { groupProgress } from '@/lib/groups'
@@ -30,7 +45,15 @@ async function checkForNew(group: Group): Promise<void> {
   }
 }
 
-function Action({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }): React.JSX.Element {
+function Action({
+  label,
+  onClick,
+  children
+}: {
+  label: string
+  onClick: () => void
+  children: React.ReactNode
+}): React.JSX.Element {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -58,7 +81,15 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
     paused && t('group.paused', { count: paused }),
     p.failed && t('group.failed', { count: p.failed })
   ].filter(Boolean)
-  const tone = allDone ? 'done' : p.active ? 'active' : paused ? 'paused' : p.failed && !queued ? 'failed' : 'idle'
+  const tone = allDone
+    ? 'done'
+    : p.active
+      ? 'active'
+      : paused
+        ? 'paused'
+        : p.failed && !queued
+          ? 'failed'
+          : 'idle'
 
   return (
     <li className="rounded-lg">
@@ -70,7 +101,13 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
           onClick={() => setOpen((o) => !o)}
           className="flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
-          <ChevronRight aria-hidden className={cn('size-4 transition-transform duration-150', open ? 'rotate-90' : 'rtl:rotate-180')} />
+          <ChevronRight
+            aria-hidden
+            className={cn(
+              'size-4 transition-transform duration-150',
+              open ? 'rotate-90' : 'rtl:rotate-180'
+            )}
+          />
         </button>
         <div className="relative">
           <Thumbnail src={group.thumbnail ?? jobs[0]?.thumbnail} className="w-24" />
@@ -83,9 +120,17 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
           <p className="truncate text-[13px] font-medium" title={group.title} dir="auto">
             {group.title}
           </p>
-          <p className="truncate text-[12px] text-muted-foreground">{[group.uploader, t('group.playlist')].filter(Boolean).join(' · ')}</p>
-          <ProgressBar value={p.percent} tone={tone} label={t('job.progress', { title: group.title })} />
-          <p className="truncate text-[12px] text-muted-foreground tabular-nums">{summary.join(' · ')}</p>
+          <p className="truncate text-[12px] text-muted-foreground">
+            {[group.uploader, t('group.playlist')].filter(Boolean).join(' · ')}
+          </p>
+          <ProgressBar
+            value={p.percent}
+            tone={tone}
+            label={t('job.progress', { title: group.title })}
+          />
+          <p className="truncate text-[12px] text-muted-foreground tabular-nums">
+            {summary.join(' · ')}
+          </p>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {(anyActive || queued > 0) && (
@@ -116,7 +161,11 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
               <DropdownMenuItem disabled={allDone} onSelect={() => act(group, 'cancel')}>
                 <X /> {t('group.cancelRemaining')}
               </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" disabled={anyActive} onSelect={() => act(group, 'remove')}>
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={anyActive}
+                onSelect={() => act(group, 'remove')}
+              >
                 <Trash2 /> {t('group.remove')}
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -124,7 +173,10 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
         </div>
       </div>
       {open && (
-        <ul className="ms-9 space-y-0.5 border-s ps-2" aria-label={t('group.videos', { title: group.title })}>
+        <ul
+          className="ms-9 space-y-0.5 border-s ps-2"
+          aria-label={t('group.videos', { title: group.title })}
+        >
           {jobs.map((j) => (
             <JobRow key={j.id} job={j} />
           ))}

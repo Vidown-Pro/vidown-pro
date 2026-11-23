@@ -10,7 +10,12 @@ export interface TrayActions {
 }
 
 /** Tray icon that keeps the app reachable while the window is hidden. Labels follow the current language. */
-export function createTray(icon: string, actions: TrayActions, summary: () => { active: number; queued: number; speed: number }, text: () => Strings): Tray {
+export function createTray(
+  icon: string,
+  actions: TrayActions,
+  summary: () => { active: number; queued: number; speed: number },
+  text: () => Strings
+): Tray {
   const tray = new Tray(icon)
   // built on every open, so a language change shows up without restarting
   const menu = (): Menu => {
@@ -29,7 +34,8 @@ export function createTray(icon: string, actions: TrayActions, summary: () => { 
   tray.on('click', actions.show)
   const refresh = (): void => tray.setToolTip(text().tooltip(summary()))
   const timer = setInterval(() => {
-    if (tray.isDestroyed()) clearInterval(timer) // destroyed on quit
+    if (tray.isDestroyed())
+      clearInterval(timer) // destroyed on quit
     else refresh()
   }, 2000)
   refresh()

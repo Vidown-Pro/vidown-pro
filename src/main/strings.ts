@@ -7,7 +7,10 @@ type Summary = { active: number; queued: number; speed: number }
 const tooltip =
   (downloading: (n: number) => string, queued: (n: number) => string) =>
   (s: Summary): string => {
-    const parts = [s.active && `${downloading(s.active)} · ${formatBytes(s.speed)}/s`, s.queued && queued(s.queued)].filter(Boolean)
+    const parts = [
+      s.active && `${downloading(s.active)} · ${formatBytes(s.speed)}/s`,
+      s.queued && queued(s.queued)
+    ].filter(Boolean)
     return parts.length ? `VIDown Pro — ${parts.join(' · ')}` : 'VIDown Pro'
   }
 
@@ -39,7 +42,8 @@ const en = {
   trayResumeAll: 'Resume all',
   trayQuit: 'Quit',
   stillRunning: 'VIDown Pro is still running',
-  stillRunningBody: 'Downloads continue in the background. Use the tray icon to open or quit the app.',
+  stillRunningBody:
+    'Downloads continue in the background. Use the tray icon to open or quit the app.',
   completed: 'Download complete',
   failed: 'Download failed',
   playlistCompleted: 'Playlist complete',
@@ -49,9 +53,11 @@ const en = {
     network: 'Network problem — retrying automatically.',
     unavailable: 'This video is unavailable (private, removed, or restricted).',
     outdated: 'YouTube may have changed — update yt-dlp in Settings.',
-    botcheck: "YouTube wants to confirm you're not a bot. Wait a while, or lower simultaneous downloads in Settings.",
+    botcheck:
+      "YouTube wants to confirm you're not a bot. Wait a while, or lower simultaneous downloads in Settings.",
     disk: 'Not enough disk space.',
-    expired: 'The link expired, needs a login, or the file was removed. Download it again from the browser.'
+    expired:
+      'The link expired, needs a login, or the file was removed. Download it again from the browser.'
   } as Record<string, string>,
   tooltip: tooltip(
     (n) => `${n} downloading`,
@@ -80,7 +86,8 @@ const ar: typeof en = {
     network: 'مشكلة في الشبكة — ستتم إعادة المحاولة تلقائيًا.',
     unavailable: 'هذا الفيديو غير متاح (خاص أو محذوف أو مقيّد).',
     outdated: 'ربما تغيّر يوتيوب — حدّث yt-dlp من الإعدادات.',
-    botcheck: 'يريد يوتيوب التأكد من أنك لست روبوتًا. انتظر قليلًا أو قلّل التنزيلات المتزامنة من الإعدادات.',
+    botcheck:
+      'يريد يوتيوب التأكد من أنك لست روبوتًا. انتظر قليلًا أو قلّل التنزيلات المتزامنة من الإعدادات.',
     disk: 'لا توجد مساحة كافية على القرص.',
     expired: 'انتهت صلاحية الرابط أو يتطلب تسجيل الدخول أو حُذف الملف. نزّله مرة أخرى من المتصفح.'
   },

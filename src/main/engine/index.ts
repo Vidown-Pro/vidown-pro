@@ -159,7 +159,11 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     const done = h.done.then(async (r) => {
       if (r.exitCode !== 0) return r
       try {
-        const target = await moveIntoPlace(join(job.tempDir, job.file!.name), job.outDir, job.file!.name)
+        const target = await moveIntoPlace(
+          join(job.tempDir, job.file!.name),
+          job.outDir,
+          job.file!.name
+        )
         // like a browser: Windows warns before running it, Office opens it in Protected View
         await markFromInternet(target, job.url, job.file!.referer)
         onLine(`@@FILE ${target}`, 'out')
@@ -212,7 +216,11 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
           'job failed',
           // a file link can carry a one-time key, and aria2's error text repeats the whole link: log only the site
           job.file
-            ? { id: job.id, host: hostOf(job.url), error: job.error && { kind: job.error.kind, message: job.error.message } }
+            ? {
+                id: job.id,
+                host: hostOf(job.url),
+                error: job.error && { kind: job.error.kind, message: job.error.message }
+              }
             : { id: job.id, url: job.url, error: job.error }
         )
       if (!store.settings().notifications) return
@@ -318,7 +326,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
 
     async probeFile(url, headers) {
       const probe = await probeFile(url, headers)
-      if (probe.error) deps.log('warn', 'file probe failed', { host: hostOf(url), error: probe.error })
+      if (probe.error)
+        deps.log('warn', 'file probe failed', { host: hostOf(url), error: probe.error })
       probes.delete(url)
       probes.set(url, { probe, headers })
       if (probes.size > PROBE_CACHE) probes.delete(probes.keys().next().value!)

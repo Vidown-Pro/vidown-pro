@@ -20,12 +20,20 @@ describe('shouldOfferClipboard', () => {
 })
 
 describe('linkFromDrop', () => {
-  const drop = (data: Record<string, string>): { getData: (t: string) => string } => ({ getData: (t) => data[t] ?? '' })
+  const drop = (data: Record<string, string>): { getData: (t: string) => string } => ({
+    getData: (t) => data[t] ?? ''
+  })
   it('takes the first link from a uri-list, skipping comments', () => {
-    expect(linkFromDrop(drop({ 'text/uri-list': '# comment\r\nhttps://youtu.be/abc\r\nhttps://youtu.be/def' }))).toBe('https://youtu.be/abc')
+    expect(
+      linkFromDrop(
+        drop({ 'text/uri-list': '# comment\r\nhttps://youtu.be/abc\r\nhttps://youtu.be/def' })
+      )
+    ).toBe('https://youtu.be/abc')
   })
   it('falls back to plain text', () => {
-    expect(linkFromDrop(drop({ 'text/plain': '  https://www.youtube.com/watch?v=x  ' }))).toBe('https://www.youtube.com/watch?v=x')
+    expect(linkFromDrop(drop({ 'text/plain': '  https://www.youtube.com/watch?v=x  ' }))).toBe(
+      'https://www.youtube.com/watch?v=x'
+    )
   })
   it('returns null for anything that is not a web link', () => {
     expect(linkFromDrop(drop({ 'text/plain': 'just words' }))).toBeNull()

@@ -51,7 +51,8 @@ export function defaultSettings(downloadDir: string, fileDownloadDir = downloadD
 /** Only the fields that change the output file. */
 export function optionsKey(o: DownloadOptions): string {
   const sb = `sb:${o.sponsorBlock ?? 'off'}`
-  if (o.mode === 'audio') return `a|${o.audioFormat}|${o.audioFormat === 'mp3' ? o.mp3Kbps : ''}|${sb}`
+  if (o.mode === 'audio')
+    return `a|${o.audioFormat}|${o.audioFormat === 'mp3' ? o.mp3Kbps : ''}|${sb}`
   const s = o.subtitles
   return `v|${o.maxHeight}|${o.container}|${s.enabled ? `${s.langs.join(',')}|${s.includeAuto}|${s.embed}` : ''}|${sb}`
 }

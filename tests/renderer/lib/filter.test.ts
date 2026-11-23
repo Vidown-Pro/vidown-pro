@@ -3,9 +3,21 @@ import { filterCounts, filterJobs } from '@/lib/filter'
 import { mkJob } from '../../helpers/jobs'
 import type { JobStatus } from '@shared/types'
 
-const statuses: JobStatus[] = ['queued', 'starting', 'downloading', 'processing', 'pausing', 'paused', 'interrupted', 'completed', 'failed', 'cancelled']
+const statuses: JobStatus[] = [
+  'queued',
+  'starting',
+  'downloading',
+  'processing',
+  'pausing',
+  'paused',
+  'interrupted',
+  'completed',
+  'failed',
+  'cancelled'
+]
 const jobs = statuses.map((status, i) => mkJob(i, { status }))
-const ids = (f: Parameters<typeof filterJobs>[1]): JobStatus[] => filterJobs(jobs, f, '').map((j) => j.status)
+const ids = (f: Parameters<typeof filterJobs>[1]): JobStatus[] =>
+  filterJobs(jobs, f, '').map((j) => j.status)
 
 describe('filterJobs', () => {
   it('groups statuses into tabs', () => {
@@ -32,6 +44,13 @@ describe('filterJobs', () => {
 
 describe('filterCounts', () => {
   it('counts each tab', () => {
-    expect(filterCounts(jobs)).toEqual({ all: 10, active: 4, queued: 1, paused: 2, completed: 1, failed: 2 })
+    expect(filterCounts(jobs)).toEqual({
+      all: 10,
+      active: 4,
+      queued: 1,
+      paused: 2,
+      completed: 1,
+      failed: 2
+    })
   })
 })

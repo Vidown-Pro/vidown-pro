@@ -1,11 +1,20 @@
 export type OutputEvent =
-  | { type: 'progress'; downloaded: number; total?: number; totalIsEstimate: boolean; speed?: number; eta?: number; finished: boolean }
+  | {
+      type: 'progress'
+      downloaded: number
+      total?: number
+      totalIsEstimate: boolean
+      speed?: number
+      eta?: number
+      finished: boolean
+    }
   | { type: 'postprocess'; status: string; name: string }
   | { type: 'format'; formatId: string }
   | { type: 'file'; path: string }
   | { type: 'error'; text: string }
 
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+const num = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined
 
 /** Parses one line of yt-dlp output produced by the templates in args.ts. */
 export function parseLine(raw: string): OutputEvent | null {

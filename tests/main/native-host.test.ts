@@ -53,7 +53,9 @@ async function start(): Promise<{
   })
   await new Promise<void>((r) => server!.listen(pipe, r))
 
-  const host = spawn(process.execPath, [HOST], { env: { ...process.env, VIDOWN_PIPE_SUFFIX: suffix } })
+  const host = spawn(process.execPath, [HOST], {
+    env: { ...process.env, VIDOWN_PIPE_SUFFIX: suffix }
+  })
   child = host
   // what the browser would read: frames on stdout
   let out = Buffer.alloc(0)
@@ -88,7 +90,12 @@ describe('native host', () => {
 
   it('puts a message back together from small pieces, even cut in the middle of an Arabic letter', async () => {
     const t = await start()
-    const message = JSON.stringify({ type: 'download', id: '1', url: 'https://x.com/a', note: 'مرحبا بالعالم 😀' })
+    const message = JSON.stringify({
+      type: 'download',
+      id: '1',
+      url: 'https://x.com/a',
+      note: 'مرحبا بالعالم 😀'
+    })
     const bytes = frame(message)
     for (let i = 0; i < bytes.length; i += 3) {
       t.host.stdin.write(bytes.subarray(i, i + 3)) // 3 bytes at a time cuts 2- and 4-byte characters apart
@@ -118,7 +125,10 @@ describe('native host', () => {
     const t = await start()
     t.host.stdin.write(frame('{"type":"ping"}'))
     await t.nextLine()
-    const bytes = Buffer.from(JSON.stringify({ type: 'decision', id: '1', action: 'browser', note: 'ملف' }) + '\n', 'utf8')
+    const bytes = Buffer.from(
+      JSON.stringify({ type: 'decision', id: '1', action: 'browser', note: 'ملف' }) + '\n',
+      'utf8'
+    )
     const cut = bytes.indexOf(Buffer.from('ملف', 'utf8')) + 1 // between the two bytes of the first letter
     t.app().write(bytes.subarray(0, cut))
     await sleep(30)

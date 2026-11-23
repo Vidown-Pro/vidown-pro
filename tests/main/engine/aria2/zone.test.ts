@@ -15,7 +15,11 @@ const zone = (file: string): Promise<string> => readFile(`${file}:Zone.Identifie
 describe('markFromInternet', () => {
   it('tags the file like a browser does, with where it came from', async () => {
     const file = await newFile()
-    await markFromInternet(file, 'https://example.com/get/setup.exe?x=1', 'https://example.com/page')
+    await markFromInternet(
+      file,
+      'https://example.com/get/setup.exe?x=1',
+      'https://example.com/page'
+    )
     expect(await zone(file)).toBe(
       '[ZoneTransfer]\r\nZoneId=3\r\nReferrerUrl=https://example.com/page\r\nHostUrl=https://example.com/get/setup.exe?x=1\r\n'
     )
@@ -25,7 +29,9 @@ describe('markFromInternet', () => {
   it('works without a referrer', async () => {
     const file = await newFile()
     await markFromInternet(file, 'https://example.com/a.exe')
-    expect(await zone(file)).toBe('[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/a.exe\r\n')
+    expect(await zone(file)).toBe(
+      '[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://example.com/a.exe\r\n'
+    )
   })
 
   it('cannot be tricked into writing its own zone line through a hidden line break in a link', async () => {
@@ -35,11 +41,17 @@ describe('markFromInternet', () => {
     const lines = (await zone(file)).split('\r\n')
     // the text "ZoneId=0" may sit inside a link's line, but no line of its own may start with it
     expect(lines.filter((l) => l.startsWith('ZoneId'))).toEqual(['ZoneId=3'])
-    expect(lines.filter((l) => l.startsWith('[') || l.startsWith('ReferrerUrl=') || l.startsWith('HostUrl='))).toHaveLength(3)
+    expect(
+      lines.filter(
+        (l) => l.startsWith('[') || l.startsWith('ReferrerUrl=') || l.startsWith('HostUrl=')
+      )
+    ).toHaveLength(3)
   })
 
   it('never fails the download when the drive cannot hold the tag', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'ytd-zone-'))
-    await expect(markFromInternet(join(dir, 'missing-folder', 'a.exe'), 'https://example.com/a.exe')).resolves.toBeUndefined()
+    await expect(
+      markFromInternet(join(dir, 'missing-folder', 'a.exe'), 'https://example.com/a.exe')
+    ).resolves.toBeUndefined()
   })
 })

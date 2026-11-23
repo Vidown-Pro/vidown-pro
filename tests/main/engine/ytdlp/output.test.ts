@@ -27,30 +27,50 @@ describe('parseLine', () => {
   })
 
   it('uses estimate when total_bytes is null', () => {
-    expect(parseLine(P({ status: 'downloading', downloaded_bytes: 10, total_bytes: null, total_bytes_estimate: 1000 }))).toMatchObject({
+    expect(
+      parseLine(
+        P({
+          status: 'downloading',
+          downloaded_bytes: 10,
+          total_bytes: null,
+          total_bytes_estimate: 1000
+        })
+      )
+    ).toMatchObject({
       total: 1000,
       totalIsEstimate: true
     })
   })
 
   it('leaves total undefined when both are null', () => {
-    const ev = parseLine(P({ status: 'downloading', downloaded_bytes: 10, total_bytes: null, speed: null }))
+    const ev = parseLine(
+      P({ status: 'downloading', downloaded_bytes: 10, total_bytes: null, speed: null })
+    )
     expect(ev).toMatchObject({ type: 'progress', downloaded: 10, totalIsEstimate: false })
     expect(ev && 'total' in ev ? ev.total : 'missing').toBeUndefined()
     expect(ev && 'speed' in ev ? ev.speed : 'missing').toBeUndefined()
   })
 
   it('marks the finished line', () => {
-    expect(parseLine(P({ status: 'finished', downloaded_bytes: 309288, total_bytes: 309288 }))).toMatchObject({ finished: true })
+    expect(
+      parseLine(P({ status: 'finished', downloaded_bytes: 309288, total_bytes: 309288 }))
+    ).toMatchObject({ finished: true })
   })
 
   it('parses postprocess, format and file lines', () => {
-    expect(parseLine('@@PP started Merger')).toEqual({ type: 'postprocess', status: 'started', name: 'Merger' })
+    expect(parseLine('@@PP started Merger')).toEqual({
+      type: 'postprocess',
+      status: 'started',
+      name: 'Merger'
+    })
     expect(parseLine('@@FMT 299+258')).toEqual({ type: 'format', formatId: '299+258' })
   })
 
   it('parses @@FILE with Arabic and emoji', () => {
-    expect(parseLine('@@FILE D:\\Videos\\فيديو 🎵 (live).mkv')).toEqual({ type: 'file', path: 'D:\\Videos\\فيديو 🎵 (live).mkv' })
+    expect(parseLine('@@FILE D:\\Videos\\فيديو 🎵 (live).mkv')).toEqual({
+      type: 'file',
+      path: 'D:\\Videos\\فيديو 🎵 (live).mkv'
+    })
   })
 
   it('strips a trailing carriage return', () => {

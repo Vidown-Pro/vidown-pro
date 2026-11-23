@@ -35,7 +35,11 @@ function App(): React.JSX.Element {
   }
   const theme = useResolvedTheme(state?.settings.theme)
   const dir = useAppLanguage(state?.settings.language)
-  useClipboardOffer(state?.settings.watchClipboard ?? false, state?.jobs.map((j) => j.url) ?? [], add)
+  useClipboardOffer(
+    state?.settings.watchClipboard ?? false,
+    state?.jobs.map((j) => j.url) ?? [],
+    add
+  )
   const dragging = useLinkDrop(add)
 
   if (!state)
@@ -50,9 +54,19 @@ function App(): React.JSX.Element {
     <Direction.Provider dir={dir}>
       <TooltipProvider delayDuration={400}>
         <div className="flex h-full">
-          <Sidebar page={page} onChange={setPage} activeCount={state.jobs.filter((j) => ACTIVE.has(j.status)).length} />
+          <Sidebar
+            page={page}
+            onChange={setPage}
+            activeCount={state.jobs.filter((j) => ACTIVE.has(j.status)).length}
+          />
           <div className="flex min-w-0 flex-1 flex-col">
-            <main className="min-h-0 flex-1">{page === 'downloads' ? <DownloadsPage state={state} onAdd={add} /> : <SettingsPage state={state} />}</main>
+            <main className="min-h-0 flex-1">
+              {page === 'downloads' ? (
+                <DownloadsPage state={state} onAdd={add} />
+              ) : (
+                <SettingsPage state={state} />
+              )}
+            </main>
             <StatusBar state={state} />
           </div>
         </div>
@@ -64,7 +78,11 @@ function App(): React.JSX.Element {
             setAskChoice(null)
           }}
         />
-        <PreviewSheet request={preview} settings={state.settings} onClose={() => setPreview(null)} />
+        <PreviewSheet
+          request={preview}
+          settings={state.settings}
+          onClose={() => setPreview(null)}
+        />
         <FileDialog
           url={fileUrl}
           settings={state.settings}

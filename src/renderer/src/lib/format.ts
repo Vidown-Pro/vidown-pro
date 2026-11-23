@@ -28,7 +28,8 @@ export function percent(p?: JobProgress): number | undefined {
 }
 
 export function optionsLabel(o: DownloadOptions): string {
-  if (o.mode === 'video') return `${o.maxHeight ? `${o.maxHeight}p` : i18n.t('label.best')} · ${o.container.toUpperCase()}`
+  if (o.mode === 'video')
+    return `${o.maxHeight ? `${o.maxHeight}p` : i18n.t('label.best')} · ${o.container.toUpperCase()}`
   if (o.audioFormat === 'mp3') return `MP3 · ${i18n.t('label.kbps', { n: o.mp3Kbps })}`
   return `${o.audioFormat === 'm4a' ? 'M4A' : 'Opus'} · ${i18n.t('label.original')}`
 }

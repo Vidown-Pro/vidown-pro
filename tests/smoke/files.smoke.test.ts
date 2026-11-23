@@ -180,7 +180,7 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     expect((await readFile(done.filePath!)).equals(data)).toBe(true)
   })
 
-  it('never writes a download link\'s one-time key to the log', async () => {
+  it("never writes a download link's one-time key to the log", async () => {
     // a failed probe and a failed download, each with a secret in the link
     await engine.probeFile(`${base}/403?key=SECRET-ONE`)
     const job = await add('/404?key=SECRET-TWO', 'leak.bin')

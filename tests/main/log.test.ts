@@ -18,7 +18,12 @@ describe('pruneLogs', () => {
     ])
       await writeFile(join(dir, name), 'x')
     pruneLogs(dir, now)
-    expect((await readdir(dir)).sort()).toEqual(['2025-01-01.log.bak', '2026-11-10.log', '2026-11-24.log', 'notes.txt'])
+    expect((await readdir(dir)).sort()).toEqual([
+      '2025-01-01.log.bak',
+      '2026-11-10.log',
+      '2026-11-24.log',
+      'notes.txt'
+    ])
   })
 
   it('does nothing in an empty folder', async () => {

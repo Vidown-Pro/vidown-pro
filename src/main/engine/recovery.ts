@@ -32,7 +32,10 @@ export async function reconcile(store: JobStore, deps: RecoveryDeps): Promise<nu
 }
 
 /** Flags completed downloads whose file was moved or deleted since. */
-export async function checkMissingFiles(store: JobStore, exists: (path: string) => Promise<boolean>): Promise<void> {
+export async function checkMissingFiles(
+  store: JobStore,
+  exists: (path: string) => Promise<boolean>
+): Promise<void> {
   for (const job of store.jobs()) {
     if (job.status !== 'completed' || !job.filePath) continue
     const missing = !(await exists(job.filePath))

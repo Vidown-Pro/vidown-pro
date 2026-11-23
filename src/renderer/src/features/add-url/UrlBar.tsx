@@ -41,7 +41,10 @@ export function UrlBar({ onSubmit }: { onSubmit: (url: string) => void }): React
     >
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Link2 aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Link2
+            aria-hidden
+            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
           <Input
             aria-label={t('url.label')}
             aria-invalid={!!error}

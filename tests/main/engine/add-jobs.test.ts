@@ -36,7 +36,14 @@ const playlist: PlaylistPreview = {
 
 describe('buildJobs', () => {
   it('makes one queued job for a single video', () => {
-    const r = buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, [mkJob(7, { queueOrder: 7 })], 123, () => 'J')
+    const r = buildJobs(
+      video,
+      { url: video.url, options: DEFAULT_OPTIONS },
+      settings,
+      [mkJob(7, { queueOrder: 7 })],
+      123,
+      () => 'J'
+    )
     expect(r.duplicates).toBe(0)
     expect(r.group).toBeUndefined()
     expect(r.jobs).toEqual([
@@ -60,8 +67,21 @@ describe('buildJobs', () => {
   })
 
   it('makes grouped jobs for selected playlist items, in playlist order', () => {
-    const r = buildJobs(playlist, { url: playlist.url, selectedKeys: ['Youtube:c', 'Youtube:a'], options: DEFAULT_OPTIONS }, settings, [], 5, newId)
-    expect(r.group).toMatchObject({ url: playlist.url, title: 'My: list?', uploader: 'chan', thumbnail: 'pt', createdAt: 5 })
+    const r = buildJobs(
+      playlist,
+      { url: playlist.url, selectedKeys: ['Youtube:c', 'Youtube:a'], options: DEFAULT_OPTIONS },
+      settings,
+      [],
+      5,
+      newId
+    )
+    expect(r.group).toMatchObject({
+      url: playlist.url,
+      title: 'My: list?',
+      uploader: 'chan',
+      thumbnail: 'pt',
+      createdAt: 5
+    })
     expect(r.jobs.map((j) => j.key)).toEqual(['Youtube:a', 'Youtube:c'])
     expect(r.jobs.map((j) => j.queueOrder)).toEqual([1, 2])
     expect(r.jobs.every((j) => j.groupId === r.group!.id)).toBe(true)
@@ -69,11 +89,21 @@ describe('buildJobs', () => {
   })
 
   it('downloads the whole playlist when no selection is given', () => {
-    expect(buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId).jobs).toHaveLength(3)
+    expect(
+      buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId)
+        .jobs
+    ).toHaveLength(3)
   })
 
   it('skips the playlist subfolder when disabled', () => {
-    const r = buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, { ...settings, playlistSubfolder: false }, [], 5, newId)
+    const r = buildJobs(
+      playlist,
+      { url: playlist.url, options: DEFAULT_OPTIONS },
+      { ...settings, playlistSubfolder: false },
+      [],
+      5,
+      newId
+    )
     expect(r.jobs[0].outDir).toBe('D:\\V')
   })
 
@@ -83,7 +113,14 @@ describe('buildJobs', () => {
       mkJob(2, { key: 'Youtube:b', status: 'downloading', options: DEFAULT_OPTIONS }),
       mkJob(3, { key: 'Youtube:c', status: 'completed', options: DEFAULT_OPTIONS })
     ]
-    const r = buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, settings, existing, 5, newId)
+    const r = buildJobs(
+      playlist,
+      { url: playlist.url, options: DEFAULT_OPTIONS },
+      settings,
+      existing,
+      5,
+      newId
+    )
     expect(r.duplicates).toBe(2)
     expect(r.jobs.map((j) => j.key)).toEqual(['Youtube:c'])
   })
@@ -94,7 +131,14 @@ describe('buildJobs', () => {
       mkJob(1, { key: 'Youtube:a', status: 'paused', options: DEFAULT_OPTIONS }),
       mkJob(2, { key: 'Youtube:b', status: 'interrupted', options: DEFAULT_OPTIONS })
     ]
-    const r = buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, settings, existing, 5, newId)
+    const r = buildJobs(
+      playlist,
+      { url: playlist.url, options: DEFAULT_OPTIONS },
+      settings,
+      existing,
+      5,
+      newId
+    )
     expect(r.duplicates).toBe(2)
     expect(r.jobs.map((j) => j.key)).toEqual(['Youtube:c'])
   })
@@ -102,26 +146,74 @@ describe('buildJobs', () => {
   it('does not count the same video with different options as a duplicate', () => {
     const existing = [mkJob(1, { key: 'Youtube:v1', status: 'queued', options: DEFAULT_OPTIONS })]
     const mp3 = { ...DEFAULT_OPTIONS, mode: 'audio' as const }
-    expect(buildJobs(video, { url: video.url, options: mp3 }, settings, existing, 5, newId).jobs).toHaveLength(1)
+    expect(
+      buildJobs(video, { url: video.url, options: mp3 }, settings, existing, 5, newId).jobs
+    ).toHaveLength(1)
   })
 })
 
 describe('same-title protection (review: Critical #1)', () => {
   const ID = '%(title)s [%(id)s].%(ext)s'
   it('adds the video id when a different video with the same title goes to the same folder', () => {
-    const existing = [mkJob(1, { key: 'Youtube:other', title: 'Me at the zoo', status: 'completed', outDir: 'D:\\V' })]
-    expect(buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, existing, 5, newId).jobs[0].outputTemplate).toBe(ID)
+    const existing = [
+      mkJob(1, {
+        key: 'Youtube:other',
+        title: 'Me at the zoo',
+        status: 'completed',
+        outDir: 'D:\\V'
+      })
+    ]
+    expect(
+      buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, existing, 5, newId)
+        .jobs[0].outputTemplate
+    ).toBe(ID)
   })
   it('adds the video id for the same video at different options (720 vs 1080 MKV)', () => {
-    const existing = [mkJob(1, { key: 'Youtube:v1', title: 'Me at the zoo', status: 'completed', outDir: 'D:\\V', options: DEFAULT_OPTIONS })]
-    const r = buildJobs(video, { url: video.url, options: { ...DEFAULT_OPTIONS, maxHeight: 1080 } }, settings, existing, 5, newId)
+    const existing = [
+      mkJob(1, {
+        key: 'Youtube:v1',
+        title: 'Me at the zoo',
+        status: 'completed',
+        outDir: 'D:\\V',
+        options: DEFAULT_OPTIONS
+      })
+    ]
+    const r = buildJobs(
+      video,
+      { url: video.url, options: { ...DEFAULT_OPTIONS, maxHeight: 1080 } },
+      settings,
+      existing,
+      5,
+      newId
+    )
     expect(r.jobs[0].outputTemplate).toBe(ID)
   })
   it('keeps the plain name for the same video and options (the Replace flow) and for other folders', () => {
-    const same = [mkJob(1, { key: 'Youtube:v1', title: 'Me at the zoo', status: 'completed', outDir: 'D:\\V', options: DEFAULT_OPTIONS })]
-    expect(buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, same, 5, newId).jobs[0].outputTemplate).toBeUndefined()
-    const elsewhere = [mkJob(1, { key: 'Youtube:other', title: 'Me at the zoo', status: 'completed', outDir: 'E:\\Music' })]
-    expect(buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, elsewhere, 5, newId).jobs[0].outputTemplate).toBeUndefined()
+    const same = [
+      mkJob(1, {
+        key: 'Youtube:v1',
+        title: 'Me at the zoo',
+        status: 'completed',
+        outDir: 'D:\\V',
+        options: DEFAULT_OPTIONS
+      })
+    ]
+    expect(
+      buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, same, 5, newId)
+        .jobs[0].outputTemplate
+    ).toBeUndefined()
+    const elsewhere = [
+      mkJob(1, {
+        key: 'Youtube:other',
+        title: 'Me at the zoo',
+        status: 'completed',
+        outDir: 'E:\\Music'
+      })
+    ]
+    expect(
+      buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, elsewhere, 5, newId)
+        .jobs[0].outputTemplate
+    ).toBeUndefined()
   })
   it('within one playlist, only the later same-title videos get the id', () => {
     const twins: PlaylistPreview = {
@@ -131,30 +223,80 @@ describe('same-title protection (review: Critical #1)', () => {
         { key: 'Youtube:b', url: 'https://www.youtube.com/watch?v=b', title: 'intro ' }
       ]
     }
-    const r = buildJobs(twins, { url: twins.url, options: DEFAULT_OPTIONS }, { ...settings, numberPlaylistFiles: false }, [], 5, newId)
+    const r = buildJobs(
+      twins,
+      { url: twins.url, options: DEFAULT_OPTIONS },
+      { ...settings, numberPlaylistFiles: false },
+      [],
+      5,
+      newId
+    )
     expect(r.jobs.map((j) => j.outputTemplate)).toEqual([undefined, ID])
   })
 })
 
 describe('numbered playlist files (#4)', () => {
   it('numbers by position in the whole playlist, not among the selected', () => {
-    const r = buildJobs(playlist, { url: playlist.url, selectedKeys: ['Youtube:c', 'Youtube:a'], options: DEFAULT_OPTIONS }, settings, [], 5, newId)
-    expect(r.jobs.map((j) => j.outputTemplate)).toEqual(['01 - %(title)s.%(ext)s', '03 - %(title)s.%(ext)s'])
+    const r = buildJobs(
+      playlist,
+      { url: playlist.url, selectedKeys: ['Youtube:c', 'Youtube:a'], options: DEFAULT_OPTIONS },
+      settings,
+      [],
+      5,
+      newId
+    )
+    expect(r.jobs.map((j) => j.outputTemplate)).toEqual([
+      '01 - %(title)s.%(ext)s',
+      '03 - %(title)s.%(ext)s'
+    ])
   })
   it('pads to the playlist size', () => {
-    const big: PlaylistPreview = { ...playlist, entries: Array.from({ length: 120 }, (_, i) => ({ key: `Youtube:x${i}`, url: `u${i}`, title: `T${i}` })) }
-    const r = buildJobs(big, { url: big.url, selectedKeys: ['Youtube:x6'], options: DEFAULT_OPTIONS }, settings, [], 5, newId)
+    const big: PlaylistPreview = {
+      ...playlist,
+      entries: Array.from({ length: 120 }, (_, i) => ({
+        key: `Youtube:x${i}`,
+        url: `u${i}`,
+        title: `T${i}`
+      }))
+    }
+    const r = buildJobs(
+      big,
+      { url: big.url, selectedKeys: ['Youtube:x6'], options: DEFAULT_OPTIONS },
+      settings,
+      [],
+      5,
+      newId
+    )
     expect(r.jobs[0].outputTemplate).toBe('007 - %(title)s.%(ext)s')
   })
   it('leaves names alone when the setting is off, and never numbers single videos', () => {
-    const off = buildJobs(playlist, { url: playlist.url, options: DEFAULT_OPTIONS }, { ...settings, numberPlaylistFiles: false }, [], 5, newId)
+    const off = buildJobs(
+      playlist,
+      { url: playlist.url, options: DEFAULT_OPTIONS },
+      { ...settings, numberPlaylistFiles: false },
+      [],
+      5,
+      newId
+    )
     expect(off.jobs.every((j) => j.outputTemplate === undefined)).toBe(true)
-    expect(buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId).jobs[0].outputTemplate).toBeUndefined()
+    expect(
+      buildJobs(video, { url: video.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId).jobs[0]
+        .outputTemplate
+    ).toBeUndefined()
   })
   it('numbered same-title videos need no id: their numbers already differ', () => {
-    const twins: PlaylistPreview = { ...playlist, entries: [{ key: 'Youtube:a', url: 'a', title: 'Intro' }, { key: 'Youtube:b', url: 'b', title: 'Intro' }] }
+    const twins: PlaylistPreview = {
+      ...playlist,
+      entries: [
+        { key: 'Youtube:a', url: 'a', title: 'Intro' },
+        { key: 'Youtube:b', url: 'b', title: 'Intro' }
+      ]
+    }
     const r = buildJobs(twins, { url: twins.url, options: DEFAULT_OPTIONS }, settings, [], 5, newId)
-    expect(r.jobs.map((j) => j.outputTemplate)).toEqual(['01 - %(title)s.%(ext)s', '02 - %(title)s.%(ext)s'])
+    expect(r.jobs.map((j) => j.outputTemplate)).toEqual([
+      '01 - %(title)s.%(ext)s',
+      '02 - %(title)s.%(ext)s'
+    ])
   })
 })
 
@@ -169,13 +311,26 @@ describe('check for new videos (#3)', () => {
     expect(newPlaylistKeys(playlist, groupJobs, groupJobs)).toEqual(['Youtube:c'])
   })
   it('adds new videos to the existing playlist, its folder and numbering, without a new group', () => {
-    const r = buildJobs(playlist, { url: playlist.url, selectedKeys: ['Youtube:c'], options: DEFAULT_OPTIONS }, settings, groupJobs, 5, newId, {
-      groupId: 'g',
-      outDir: 'D:\\V\\My_ list_'
-    })
+    const r = buildJobs(
+      playlist,
+      { url: playlist.url, selectedKeys: ['Youtube:c'], options: DEFAULT_OPTIONS },
+      settings,
+      groupJobs,
+      5,
+      newId,
+      {
+        groupId: 'g',
+        outDir: 'D:\\V\\My_ list_'
+      }
+    )
     expect(r.group).toBeUndefined()
     expect(r.jobs).toHaveLength(1)
-    expect(r.jobs[0]).toMatchObject({ key: 'Youtube:c', groupId: 'g', outDir: 'D:\\V\\My_ list_', outputTemplate: '03 - %(title)s.%(ext)s' })
+    expect(r.jobs[0]).toMatchObject({
+      key: 'Youtube:c',
+      groupId: 'g',
+      outDir: 'D:\\V\\My_ list_',
+      outputTemplate: '03 - %(title)s.%(ext)s'
+    })
   })
 })
 

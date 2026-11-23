@@ -48,7 +48,11 @@ const clean = (u?: string): string | undefined => {
  * Zone.Identifier). Windows then warns before running a program and opens Office documents in Protected
  * View. A drive that can't hold streams (FAT, some network shares) simply goes without.
  */
-export async function markFromInternet(path: string, url: string, referrer?: string): Promise<void> {
+export async function markFromInternet(
+  path: string,
+  url: string,
+  referrer?: string
+): Promise<void> {
   const lines = ['[ZoneTransfer]', 'ZoneId=3']
   const from = clean(referrer)
   if (from) lines.push(`ReferrerUrl=${from}`)

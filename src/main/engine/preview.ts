@@ -4,7 +4,8 @@ import { classifyError } from './ytdlp/errors'
 import { runYtDlp } from './ytdlp/process'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- yt-dlp JSON is untyped */
-const num = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
+const num = (v: unknown): number | undefined =>
+  typeof v === 'number' && Number.isFinite(v) ? v : undefined
 const sizeOf = (f: any): number | undefined => num(f.filesize) ?? num(f.filesize_approx)
 const maxOf = (xs: (number | undefined)[]): number | undefined => {
   const known = xs.filter((x): x is number => x !== undefined)
@@ -17,10 +18,14 @@ function bestThumb(thumbs: any[] | undefined): string | undefined {
   return (sized.length ? sized.reduce((a, b) => (b.width > a.width ? b : a)) : thumbs.at(-1))?.url
 }
 
-function heightsOf(formats: any[]): { heights: HeightOption[]; audioSizes: { m4a?: number; opus?: number } } {
+function heightsOf(formats: any[]): {
+  heights: HeightOption[]
+  audioSizes: { m4a?: number; opus?: number }
+} {
   // "-drc" variants are YouTube's dynamic-range-compressed duplicates; yt-dlp prefers the originals.
   const audio = formats.filter(
-    (f) => f.vcodec === 'none' && f.acodec && f.acodec !== 'none' && !String(f.format_id).includes('drc')
+    (f) =>
+      f.vcodec === 'none' && f.acodec && f.acodec !== 'none' && !String(f.format_id).includes('drc')
   )
   const bestAudio = maxOf(audio.map(sizeOf))
   const m4a = maxOf(audio.filter((f) => f.ext === 'm4a').map(sizeOf))
@@ -38,7 +43,10 @@ function heightsOf(formats: any[]): { heights: HeightOption[]; audioSizes: { m4a
       const v = maxOf(sizes)
       return { height, size: v === undefined ? undefined : v + (bestAudio ?? 0) }
     })
-  return { heights, audioSizes: { ...(m4a !== undefined && { m4a }), ...(opus !== undefined && { opus }) } }
+  return {
+    heights,
+    audioSizes: { ...(m4a !== undefined && { m4a }), ...(opus !== undefined && { opus }) }
+  }
 }
 
 /** Single-video entries only. A bare channel URL returns one nested playlist per tab (Videos, Live, Shorts). */
@@ -60,7 +68,13 @@ export function mapPreview(json: any, url: string): Preview {
       const key = `${e.ie_key ?? json.extractor_key}:${e.id}`
       if (seen.has(key)) continue // the same video can appear in two tabs
       seen.add(key)
-      entries.push({ key, url: e.url ?? e.webpage_url, title: e.title ?? '[Unavailable video]', durationSec: num(e.duration), thumbnail: bestThumb(e.thumbnails) })
+      entries.push({
+        key,
+        url: e.url ?? e.webpage_url,
+        title: e.title ?? '[Unavailable video]',
+        durationSec: num(e.duration),
+        thumbnail: bestThumb(e.thumbnails)
+      })
     }
     return {
       kind: 'playlist',
@@ -71,7 +85,10 @@ export function mapPreview(json: any, url: string): Preview {
       entries
     }
   }
-  const d = typeof json.upload_date === 'string' && /^\d{8}$/.test(json.upload_date) ? json.upload_date : undefined
+  const d =
+    typeof json.upload_date === 'string' && /^\d{8}$/.test(json.upload_date)
+      ? json.upload_date
+      : undefined
   return {
     kind: 'video',
     url,
@@ -102,11 +119,19 @@ export async function fetchPreview(
   else signal?.addEventListener('abort', stop, { once: true })
   const r = await run.done
   signal?.removeEventListener('abort', stop)
-  if (signal?.aborted) return { ok: false, error: { kind: 'unknown', message: 'Cancelled.', details: '' } }
+  if (signal?.aborted)
+    return { ok: false, error: { kind: 'unknown', message: 'Cancelled.', details: '' } }
   if (r.exitCode !== 0) return { ok: false, error: classifyError(r.stderrTail) }
   try {
     return { ok: true, preview: mapPreview(JSON.parse(out.join('\n')), url) }
   } catch {
-    return { ok: false, error: { kind: 'unknown', message: 'Could not read the video info.', details: r.stderrTail.join('\n') } }
+    return {
+      ok: false,
+      error: {
+        kind: 'unknown',
+        message: 'Could not read the video info.',
+        details: r.stderrTail.join('\n')
+      }
+    }
   }
 }

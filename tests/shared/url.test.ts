@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { fileExt, hostOf, isHttpUrl, isYouTubeUrl, looksLikeFileUrl, needsPlaylistChoice } from '@shared/url'
+import {
+  fileExt,
+  hostOf,
+  isHttpUrl,
+  isYouTubeUrl,
+  looksLikeFileUrl,
+  needsPlaylistChoice
+} from '@shared/url'
 
 describe('isHttpUrl', () => {
   it('accepts http(s) links', () => {
@@ -29,7 +36,13 @@ describe('isYouTubeUrl', () => {
       expect(isYouTubeUrl(u), u).toBe(true)
   })
   it('ignores other sites, the bare home page and look-alike domains', () => {
-    for (const u of ['https://example.com/watch?v=abc', 'https://www.youtube.com/', 'https://youtube.com.evil.io/watch?v=a', 'not a url', 'https://notyoutube.com/x'])
+    for (const u of [
+      'https://example.com/watch?v=abc',
+      'https://www.youtube.com/',
+      'https://youtube.com.evil.io/watch?v=a',
+      'not a url',
+      'https://notyoutube.com/x'
+    ])
       expect(isYouTubeUrl(u), u).toBe(false)
   })
 })
@@ -72,7 +85,9 @@ describe('fileExt', () => {
 
 describe('hostOf', () => {
   it('keeps only the site, never the path or the one-time key in the query', () => {
-    expect(hostOf('https://files.example.com/dl/report.pdf?token=SECRET&sig=abc#frag')).toBe('files.example.com')
+    expect(hostOf('https://files.example.com/dl/report.pdf?token=SECRET&sig=abc#frag')).toBe(
+      'files.example.com'
+    )
     expect(hostOf('http://127.0.0.1:5873/a')).toBe('127.0.0.1')
   })
   it('gives an empty text for something that is not a link', () => {
