@@ -42,6 +42,20 @@ export interface JobProgress {
   eta?: number
   stage?: string
 }
+export interface FileHeaders {
+  cookie?: string
+  referer?: string
+  userAgent?: string
+}
+/** A plain file download (aria2c) instead of a yt-dlp video. */
+export interface FileInfo {
+  name: string
+  size?: number
+  resumable: boolean
+  connections: number
+  /** from the browser, for links that need a login; deleted when the download finishes */
+  headers?: FileHeaders
+}
 export interface Job {
   id: string
   groupId?: string
@@ -67,6 +81,7 @@ export interface Job {
   resumeBytes?: number
   fileMissing?: boolean
   restartedFromZero?: boolean // resume couldn't continue the partial file
+  file?: FileInfo // set for file downloads; yt-dlp and `options` aren't used for them
   outputTemplate?: string // yt-dlp -o; set to include the video id when another video would get the same file name
   pid?: number
   createdAt: number // epoch ms
@@ -100,6 +115,9 @@ export interface Settings {
   watchClipboard: boolean // offer copied YouTube links when the window gains focus
   closeToTray: boolean // closing the window keeps the app (and downloads) running in the tray
   language: 'en' | 'ar'
+  fileDownloadDir: string // where file downloads go (default: Windows Downloads)
+  fileConnections: number // aria2c connections per file, 1-16
+  captureBrowserDownloads: boolean // the browser extension hands downloads to the app
   presets: Preset[]
   lastOptions?: DownloadOptions
 }
@@ -186,3 +204,20 @@ export interface JobsPatch {
   groups?: Group[]
 }
 export type UpdateResult = { ok: true; version: string } | { ok: false; message: string }
+/** What a link points to, read from the server's reply headers before downloading. */
+export interface FileProbe {
+  url: string
+  name: string
+  size?: number
+  resumable: boolean
+  mime?: string
+  /** an HTML page, not a file */
+  isPage: boolean
+  /** the server didn't answer as expected; the dialog still opens with what's known */
+  error?: string
+}
+export interface AddFileRequest {
+  url: string // must have been probed first
+  name: string
+  outDir: string
+}

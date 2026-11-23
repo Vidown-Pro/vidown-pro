@@ -20,6 +20,7 @@ describe('engine smoke', () => {
       dataDir: join(dir, 'data'),
       bundledBinDir: resolve('resources/bin'),
       defaultDownloadDir: join(dir, 'Videos'),
+      defaultFileDir: join(dir, 'Downloads'),
       isOnline: () => true,
       notify: (kind) => notes.push(kind),
       log: () => {}

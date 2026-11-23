@@ -44,6 +44,9 @@ const CHECKS: { [K in keyof Settings]-?: (v: unknown) => boolean } = {
   watchClipboard: isBool,
   closeToTray: isBool,
   language: (v) => oneOf(v, ['en', 'ar'] as const),
+  fileDownloadDir: (v) => isStr(v),
+  fileConnections: (v) => isInt(v, 1, 16),
+  captureBrowserDownloads: isBool,
   presets: (v) => Array.isArray(v) && v.length <= 100 && v.every(isPreset),
   lastOptions: isValidOptions
 }

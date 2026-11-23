@@ -16,7 +16,7 @@ describe('reconcile', () => {
   it('kills orphaned yt-dlp processes and clears pids', async () => {
     const s = await storeWith(mkJob(1, { status: 'downloading', pid: 123 }), mkJob(2, { status: 'paused', pid: 456 }))
     const killTree = vi.fn(async () => {})
-    await reconcile(s, { isYtDlpProcess: async (pid) => pid === 123, killTree, dirBytes: async () => 0 })
+    await reconcile(s, { isToolProcess: async (pid) => pid === 123, killTree, dirBytes: async () => 0 })
     expect(killTree.mock.calls).toEqual([[123]])
     expect(s.get('j1')!.pid).toBeUndefined()
     expect(s.get('j2')!.pid).toBeUndefined()
@@ -33,7 +33,7 @@ describe('reconcile', () => {
       mkJob(7, { status: 'completed' })
     )
     const bytes: Record<string, number> = { [mkJob(2).tempDir]: 5_000_000 }
-    const n = await reconcile(s, { isYtDlpProcess: async () => false, killTree: async () => {}, dirBytes: async (d) => bytes[d] ?? 0 })
+    const n = await reconcile(s, { isToolProcess: async () => false, killTree: async () => {}, dirBytes: async (d) => bytes[d] ?? 0 })
     expect(n).toBe(4)
     expect([1, 2, 3, 4].map((i) => s.get(`j${i}`)!.status)).toEqual(['interrupted', 'interrupted', 'interrupted', 'interrupted'])
     expect(s.get('j2')!.resumeBytes).toBe(5_000_000)
@@ -45,7 +45,7 @@ describe('reconcile', () => {
 describe('reconcile after a normal quit', () => {
   it('counts jobs the quit dialog already marked interrupted', async () => {
     const s = await storeWith(mkJob(1, { status: 'interrupted' }), mkJob(2, { status: 'downloading' }), mkJob(3, { status: 'paused' }))
-    const n = await reconcile(s, { isYtDlpProcess: async () => false, killTree: async () => {}, dirBytes: async () => 7 })
+    const n = await reconcile(s, { isToolProcess: async () => false, killTree: async () => {}, dirBytes: async () => 7 })
     expect(n).toBe(2)
     expect(s.get('j1')!.resumeBytes).toBe(7)
   })

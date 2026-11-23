@@ -1,8 +1,10 @@
 import type {
+  AddFileRequest,
   AddRequest,
   AddResult,
   AppState,
   BulkAction,
+  FileProbe,
   GroupAction,
   JobAction,
   JobsPatch,
@@ -16,6 +18,9 @@ export interface Api {
   getState(): Promise<AppState>
   preview(url: string, choice?: 'video' | 'playlist'): Promise<PreviewResult>
   addJobs(req: AddRequest): Promise<AddResult>
+  /** reads a link's file name, size and type; required before addFile */
+  probeFile(url: string): Promise<FileProbe>
+  addFile(req: AddFileRequest): Promise<AddResult>
   jobAction(id: string, a: JobAction): Promise<void>
   groupAction(id: string, a: GroupAction): Promise<void>
   /** re-fetch a playlist and queue only videos not seen before */

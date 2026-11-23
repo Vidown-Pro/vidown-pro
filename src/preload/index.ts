@@ -16,6 +16,8 @@ const api: Api = {
   getState: invoke('getState'),
   preview: invoke('preview'),
   addJobs: invoke('addJobs'),
+  probeFile: invoke('probeFile'),
+  addFile: invoke('addFile'),
   jobAction: invoke('jobAction'),
   groupAction: invoke('groupAction'),
   checkPlaylist: invoke('checkPlaylist'),

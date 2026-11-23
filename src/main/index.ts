@@ -171,6 +171,7 @@ app.whenReady().then(async () => {
       dataDir: userDataDir(),
       bundledBinDir: bundledBinDir(),
       defaultDownloadDir: app.getPath('videos'),
+      defaultFileDir: app.getPath('downloads'),
       isOnline: () => net.isOnline(),
       notify: (kind, subject, error, failed) => {
         if (win?.isFocused() || !Notification.isSupported()) return

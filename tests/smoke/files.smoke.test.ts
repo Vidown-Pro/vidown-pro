@@ -1,0 +1,161 @@
+// Real aria2c against a local HTTP server: needs resources/bin (npm run fetch-bin), no internet.
+import { createServer, type Server } from 'node:http'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { createEngine, type Engine } from '../../src/main/engine'
+import type { Job } from '../../src/shared/types'
+
+const SIZE = 3 * 1024 * 1024
+const data = Buffer.alloc(SIZE)
+for (let i = 0; i < SIZE; i++) data[i] = (i * 31) & 0xff
+let server: Server
+let base = ''
+let dir = ''
+let engine: Engine
+let slow = false
+
+beforeAll(async () => {
+  server = createServer((req, res) => {
+    const path = req.url ?? '/'
+    if (path === '/404') return void res.writeHead(404).end()
+    if (path === '/403') return void res.writeHead(403).end()
+    if (path === '/page')
+      return void res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html></html>')
+    const ranged = path !== '/norange'
+    const m = ranged ? /bytes=(\d+)-(\d*)/.exec(req.headers.range ?? '') : null
+    const start = m ? Number(m[1]) : 0
+    const end = m && m[2] ? Number(m[2]) : SIZE - 1
+    const headers: Record<string, string | number> = {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': 'attachment; filename="report final.zip"',
+      'Content-Length': end - start + 1,
+      ...(ranged && { 'Accept-Ranges': 'bytes' })
+    }
+    if (m) res.writeHead(206, { ...headers, 'Content-Range': `bytes ${start}-${end}/${SIZE}` })
+    else res.writeHead(200, headers)
+    let pos = start
+    const step = (): void => {
+      if (res.destroyed) return
+      if (pos > end) return void res.end()
+      const n = Math.min(slow ? 8 * 1024 : 32 * 1024, end - pos + 1)
+      res.write(data.subarray(pos, pos + n))
+      pos += n
+      setTimeout(step, slow ? 50 : 0)
+    }
+    step()
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  base = `http://127.0.0.1:${(server.address() as { port: number }).port}`
+  dir = await mkdtemp(join(tmpdir(), 'ytd-files-'))
+  engine = await createEngine({
+    dataDir: join(dir, 'data'),
+    bundledBinDir: resolve('resources/bin'),
+    defaultDownloadDir: join(dir, 'Videos'),
+    defaultFileDir: join(dir, 'Downloads'),
+    isOnline: () => true,
+    notify: () => {},
+    log: () => {}
+  })
+})
+
+afterAll(async () => {
+  await engine?.shutdown()
+  server?.close()
+  if (dir) await rm(dir, { recursive: true, force: true })
+})
+
+async function waitFor(id: string, ok: (j: Job) => boolean, ms = 20_000): Promise<Job> {
+  const end = Date.now() + ms
+  for (;;) {
+    const j = (await engine.getState()).jobs.find((x) => x.id === id)!
+    if (ok(j)) return j
+    if (Date.now() > end)
+      throw new Error(`timed out; job is ${j.status} ${JSON.stringify(j.error ?? j.progress)}`)
+    await new Promise((r) => setTimeout(r, 100))
+  }
+}
+
+async function add(path: string, name?: string): Promise<Job> {
+  const url = base + path
+  const probe = await engine.probeFile(url)
+  await engine.addFile({ url, name: name ?? probe.name, outDir: join(dir, 'Downloads') })
+  return (await engine.getState()).jobs
+    .filter((j) => j.url === url)
+    .sort((a, b) => b.createdAt - a.createdAt || b.queueOrder - a.queueOrder)[0]
+}
+
+describe('file downloads (local server)', { timeout: 60_000 }, () => {
+  it('probes name, size, type and resume support', async () => {
+    expect(await engine.probeFile(base + '/f.zip')).toMatchObject({
+      name: 'report final.zip',
+      size: SIZE,
+      resumable: true,
+      mime: 'application/zip',
+      isPage: false
+    })
+    expect(await engine.probeFile(base + '/norange')).toMatchObject({
+      size: SIZE,
+      resumable: false
+    })
+    expect(await engine.probeFile(base + '/page')).toMatchObject({ isPage: true })
+    expect(await engine.probeFile(base + '/404')).toMatchObject({
+      name: '404',
+      error: 'The server answered 404.'
+    })
+  })
+
+  it('downloads with several connections and gets every byte right', async () => {
+    const job = await add('/f.zip')
+    const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(done.status).toBe('completed')
+    expect(done.filePath).toBe(join(dir, 'Downloads', 'report final.zip'))
+    expect((await readFile(done.filePath!)).equals(data)).toBe(true)
+  })
+
+  it('never overwrites: the same name again becomes "(1)"', async () => {
+    const job = await add('/f.zip')
+    const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(done.filePath).toBe(join(dir, 'Downloads', 'report final (1).zip'))
+  })
+
+  it('pauses and resumes from where it stopped', async () => {
+    slow = true
+    const job = await add('/resume.zip', 'resume.zip')
+    await waitFor(job.id, (j) => (j.progress?.downloaded ?? 0) > 256 * 1024)
+    await engine.jobAction(job.id, 'pause')
+    const paused = await waitFor(job.id, (j) => j.status === 'paused')
+    expect(await readdir(job.tempDir)).toEqual(expect.arrayContaining(['resume.zip.aria2']))
+    slow = false
+    await engine.jobAction(job.id, 'resume')
+    const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(done.status).toBe('completed')
+    expect(done.restartedFromZero).toBeFalsy()
+    expect(paused.progress!.downloaded).toBeGreaterThan(0)
+    expect((await readFile(done.filePath!)).equals(data)).toBe(true)
+  })
+
+  it('downloads from a server without resume support (one connection)', async () => {
+    const job = await add('/norange', 'norange.bin')
+    const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(done.status).toBe('completed')
+    expect((await readFile(done.filePath!)).equals(data)).toBe(true)
+  })
+
+  it('reports a missing file and an expired link', async () => {
+    const a = await add('/404', 'x.bin')
+    expect((await waitFor(a.id, (j) => j.status === 'failed')).error).toMatchObject({
+      kind: 'unavailable'
+    })
+    const b = await add('/403', 'y.bin')
+    expect((await waitFor(b.id, (j) => j.status === 'failed')).error?.message).toMatch(/expired/)
+  })
+
+  it('keeps a file name the user typed', async () => {
+    await writeFile(join(dir, 'Downloads', 'mine.zip'), 'x')
+    const job = await add('/f.zip', 'mine.zip')
+    const done = await waitFor(job.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(done.filePath).toBe(join(dir, 'Downloads', 'mine (1).zip'))
+  })
+})

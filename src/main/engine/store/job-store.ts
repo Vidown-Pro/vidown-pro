@@ -30,12 +30,12 @@ export class JobStore {
     private s: Settings
   ) {}
 
-  static async load(dataDir: string, defaultDownloadDir: string): Promise<JobStore> {
+  static async load(dataDir: string, defaultDownloadDir: string, defaultFileDir = defaultDownloadDir): Promise<JobStore> {
     await mkdir(dataDir, { recursive: true })
     const data = await readJson<JobsFile>(join(dataDir, 'jobs.json'), { jobs: [], groups: [] })
     const saved = await readJson<Partial<Settings>>(join(dataDir, 'settings.json'), {})
     const custom = (saved.presets ?? []).filter((p) => !p.builtIn)
-    const store = new JobStore(dataDir, { ...defaultSettings(defaultDownloadDir), ...saved, presets: [...BUILT_IN_PRESETS, ...custom] })
+    const store = new JobStore(dataDir, { ...defaultSettings(defaultDownloadDir, defaultFileDir), ...saved, presets: [...BUILT_IN_PRESETS, ...custom] })
     for (const j of data.jobs ?? []) store.jobMap.set(j.id, j)
     for (const g of data.groups ?? []) store.groupMap.set(g.id, g)
     return store

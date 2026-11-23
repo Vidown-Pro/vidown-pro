@@ -15,13 +15,20 @@ export interface RunHandle {
 export const TOOL_ENV = { ...process.env, PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' }
 const TAIL = 50
 
-export function runYtDlp(exe: string, args: string[], onLine: (line: string, stream: 'out' | 'err') => void): RunHandle {
+/** `tailStdout`: also keep stdout lines in `stderrTail` (aria2c prints its errors there). */
+export function runYtDlp(exe: string, args: string[], onLine: (line: string, stream: 'out' | 'err') => void, tailStdout = false): RunHandle {
   const child = spawn(exe, args, { shell: false, windowsHide: true, env: TOOL_ENV })
   const tail: string[] = []
-  createInterface({ input: child.stdout }).on('line', (l) => onLine(l, 'out'))
-  createInterface({ input: child.stderr }).on('line', (l) => {
+  const keep = (l: string): void => {
     tail.push(l)
     if (tail.length > TAIL) tail.shift()
+  }
+  createInterface({ input: child.stdout }).on('line', (l) => {
+    if (tailStdout) keep(l)
+    onLine(l, 'out')
+  })
+  createInterface({ input: child.stderr }).on('line', (l) => {
+    keep(l)
     onLine(l, 'err')
   })
   const done = new Promise<RunResult>((resolve) => {
@@ -38,10 +45,10 @@ export function killTree(pid: number): Promise<void> {
   return new Promise((resolve) => execFile('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true }, () => resolve()))
 }
 
-export function isYtDlpProcess(pid: number): Promise<boolean> {
+export function isToolProcess(pid: number): Promise<boolean> {
   return new Promise((resolve) =>
     execFile('tasklist', ['/FI', `PID eq ${pid}`, '/FO', 'CSV', '/NH'], { windowsHide: true }, (err, stdout) =>
-      resolve(!err && stdout.toLowerCase().includes('"yt-dlp.exe"'))
+      resolve(!err && /"(yt-dlp|aria2c)\.exe"/.test(stdout.toLowerCase()))
     )
   )
 }

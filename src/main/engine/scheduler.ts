@@ -1,5 +1,7 @@
 import type { Job, JobError, JobStatus } from '@shared/types'
 import type { JobStore } from './store/job-store'
+import { classifyAria2Error } from './aria2/errors'
+import { parseAria2Line } from './aria2/output'
 import { classifyError } from './ytdlp/errors'
 import { parseLine, stageForPostprocessor } from './ytdlp/output'
 import type { RunHandle, RunResult } from './ytdlp/process'
@@ -211,8 +213,8 @@ export class Scheduler {
   }
 
   private onLine(id: string, st: RunState, line: string): void {
-    const ev = parseLine(line)
-    const job = ev && this.store.get(id)
+    const job = this.store.get(id)
+    const ev = job && (job.file ? parseAria2Line(line) : parseLine(line))
     if (!ev || !job) return
     const stopping = job.status === 'pausing' || this.intents.has(id)
     switch (ev.type) {
@@ -270,7 +272,7 @@ export class Scheduler {
         this.store.update(id, { ...base, status: 'cancelled' })
         await this.deps.removeDir(job.tempDir)
       } else if (r.exitCode === 0) await this.complete(job, st, base)
-      else this.fail(job, classifyError(r.stderrTail), base)
+      else this.fail(job, job.file ? classifyAria2Error(r) : classifyError(r.stderrTail), base)
     }
     this.tick()
   }
@@ -297,7 +299,9 @@ export class Scheduler {
       alreadyExisted: !job.forceOverwrite && stat.mtimeMs < job.createdAt,
       forceOverwrite: false,
       fileMissing: false,
-      error: undefined
+      error: undefined,
+      // a file's login cookies aren't needed any more
+      ...(job.file?.headers && { file: { ...job.file, headers: undefined } })
     })
     await this.deps.removeDir(job.tempDir)
     this.notifyDone(done)

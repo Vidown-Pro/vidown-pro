@@ -42,6 +42,20 @@ export function registerIpc(engine: Engine, getWindow: () => BrowserWindow | nul
     return engine.addJobs(r as never)
   })
 
+  handle('probeFile', (url) => {
+    check(isHttpUrl(url), 'link')
+    return engine.probeFile(url as string) // no headers: only the capture popup's own path passes cookies
+  })
+
+  handle('addFile', (req) => {
+    const r = req as Record<string, unknown> | null
+    check(!!r && typeof r === 'object', 'request')
+    check(isHttpUrl(r!.url), 'link')
+    check(typeof r!.name === 'string' && r!.name.length > 0 && r!.name.length <= 255, 'file name')
+    check(typeof r!.outDir === 'string' && /^[a-zA-Z]:\\|^\\\\/.test(r!.outDir) && r!.outDir.length <= 1024, 'folder')
+    return engine.addFile({ url: r!.url as string, name: r!.name as string, outDir: r!.outDir as string })
+  })
+
   handle('jobAction', async (id, a) => {
     check(typeof id === 'string' && engine.hasJob(id), 'job')
     check(JOB_ACTIONS.includes(a as JobAction), 'action')

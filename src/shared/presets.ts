@@ -27,9 +27,12 @@ export const BUILT_IN_PRESETS: Preset[] = [
 
 export const DEFAULT_OPTIONS: DownloadOptions = base
 
-export function defaultSettings(downloadDir: string): Settings {
+export function defaultSettings(downloadDir: string, fileDownloadDir = downloadDir): Settings {
   return {
     downloadDir,
+    fileDownloadDir,
+    fileConnections: 8,
+    captureBrowserDownloads: true,
     defaultPresetId: '720-mkv',
     maxConcurrent: 2,
     playlistSubfolder: true,

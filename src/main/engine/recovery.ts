@@ -5,13 +5,13 @@ import type { JobStore } from './store/job-store'
 const UNFINISHED: JobStatus[] = ['starting', 'downloading', 'processing', 'pausing', 'interrupted']
 
 interface RecoveryDeps {
-  isYtDlpProcess(pid: number): Promise<boolean>
+  isToolProcess(pid: number): Promise<boolean>
   killTree(pid: number): Promise<void>
   dirBytes(dir: string): Promise<number>
 }
 
 /**
- * Runs at startup, before the scheduler. Kills yt-dlp processes orphaned by a crash and marks
+ * Runs at startup, before the scheduler. Kills yt-dlp/aria2c processes orphaned by a crash and marks
  * downloads that were running when the app died as "interrupted", noting how much is on disk.
  * Returns how many were interrupted.
  */
@@ -19,8 +19,8 @@ export async function reconcile(store: JobStore, deps: RecoveryDeps): Promise<nu
   let interrupted = 0
   for (const job of store.jobs()) {
     if (job.pid !== undefined) {
-      // the pid could have been reused by another program; only kill it if it's still yt-dlp
-      if (await deps.isYtDlpProcess(job.pid)) await deps.killTree(job.pid)
+      // the pid could have been reused by another program; only kill it if it's still yt-dlp/aria2c
+      if (await deps.isToolProcess(job.pid)) await deps.killTree(job.pid)
       store.update(job.id, { pid: undefined })
     }
     if (UNFINISHED.includes(job.status)) {

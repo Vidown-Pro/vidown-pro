@@ -30,6 +30,13 @@ const sources = [
     dlls: true,
     url: 'https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-10-31-12-59/ffmpeg-n8.1.3-27-g8dca1586f4-win64-lgpl-shared-8.1.zip',
     sha256: '5cef7bc48e513f3cee7c881e8b2999d835541edb1846c3e89443a67f8f8556ab'
+  },
+  {
+    // file downloads (several connections per file, resume). The release has no published digest;
+    // this hash was taken from the first download (2026-11-24).
+    files: ['aria2c.exe'],
+    url: 'https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip',
+    sha256: '67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288'
   }
 ]
 

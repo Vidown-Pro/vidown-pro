@@ -2,10 +2,14 @@ import { randomUUID } from 'node:crypto'
 import { access, readdir, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Api } from '@shared/ipc'
-import type { Job, JobError, JobStatus, Preview, Settings, StatusInfo } from '@shared/types'
+import { DEFAULT_OPTIONS } from '@shared/presets'
+import type { FileHeaders, FileProbe, Job, JobError, JobStatus, Preview, Settings, StatusInfo } from '@shared/types'
 import { validateSettingsPatch } from '../validate'
 import { needsPlaylistChoice } from '@shared/url'
 import { buildJobs, newPlaylistKeys } from './add-jobs'
+import { buildAria2Args } from './aria2/args'
+import { moveIntoPlace, safeFileName } from './aria2/files'
+import { probeFile } from './aria2/probe'
 import { ensureHiddenDir } from './hidden-dir'
 import { fetchPreview } from './preview'
 import { checkMissingFiles, reconcile } from './recovery'
@@ -13,12 +17,13 @@ import { Scheduler } from './scheduler'
 import { JobStore } from './store/job-store'
 import { prepareTools, toolVersions, updateYtDlp } from './tools'
 import { buildDownloadArgs, perDownloadRate } from './ytdlp/args'
-import { isYtDlpProcess, killTree, runYtDlp } from './ytdlp/process'
+import { isToolProcess, killTree, runYtDlp, type RunHandle } from './ytdlp/process'
 
 export interface EngineDeps {
   dataDir: string
   bundledBinDir: string
   defaultDownloadDir: string
+  defaultFileDir: string
   isOnline(): boolean
   /** subject = video or playlist title; the main process words it in the UI language. failed = a playlist's failed videos */
   notify(kind: 'completed' | 'failed' | 'playlistCompleted', subject: string, error?: JobError, failed?: number): void
@@ -30,6 +35,8 @@ export interface Engine extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'wi
   hasJob(id: string): boolean
   hasGroup(id: string): boolean
   settings(): Settings
+  /** the capture popup passes the browser's cookies along; the renderer never can */
+  probeFile(url: string, headers?: FileHeaders): Promise<FileProbe>
   /** live counts for the tray tooltip */
   summary(): { active: number; queued: number; speed: number }
   shutdown(): Promise<void>
@@ -37,6 +44,7 @@ export interface Engine extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'wi
 
 const ACTIVE: JobStatus[] = ['starting', 'downloading', 'processing', 'pausing']
 const PREVIEW_CACHE = 20
+const PROBE_CACHE = 50
 
 /** Bytes of partial download data in a job's temp folder (0 if it doesn't exist). */
 async function dirBytes(dir: string): Promise<number> {
@@ -50,9 +58,9 @@ async function dirBytes(dir: string): Promise<number> {
 }
 
 export async function createEngine(deps: EngineDeps): Promise<Engine> {
-  const store = await JobStore.load(deps.dataDir, deps.defaultDownloadDir)
+  const store = await JobStore.load(deps.dataDir, deps.defaultDownloadDir, deps.defaultFileDir)
   // Recover from a crash / power loss before anything starts.
-  const interrupted = await reconcile(store, { isYtDlpProcess, killTree, dirBytes })
+  const interrupted = await reconcile(store, { isToolProcess, killTree, dirBytes })
   if (interrupted) deps.log('info', 'recovered interrupted downloads', { count: interrupted })
   const tools = await prepareTools(deps.bundledBinDir, join(deps.dataDir, 'bin'))
 
@@ -65,10 +73,27 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
   })
 
   const groupTitle = (job: Job): string => store.groups().find((g) => g.id === job.groupId)?.title ?? job.title
+  const rateLimit = (): string | undefined => perDownloadRate(store.settings().speedLimitKBps, store.settings().maxConcurrent)
+  const aria2 = join(tools.binDir, 'aria2c.exe')
+  /** aria2c downloads into the temp folder; the file is moved next to the others only once it's complete. */
+  const startFile = (job: Job, onLine: (line: string, stream: 'out' | 'err') => void): RunHandle => {
+    const h = runYtDlp(aria2, buildAria2Args(job, { rateLimit: rateLimit(), parentPid: process.pid }), onLine, true)
+    const done = h.done.then(async (r) => {
+      if (r.exitCode !== 0) return r
+      try {
+        onLine(`@@FILE ${await moveIntoPlace(join(job.tempDir, job.file!.name), job.outDir, job.file!.name)}`, 'out')
+        return r
+      } catch (e) {
+        return { exitCode: -1, stderrTail: [...r.stderrTail, `errorCode=-1 Could not move the file into its folder: ${String(e)}`] }
+      }
+    })
+    return { ...h, done }
+  }
   const scheduler = new Scheduler({
     store,
     start: (job, onLine) => {
       void ensureHiddenDir(dirname(job.tempDir))
+      if (job.file) return startFile(job, onLine)
       return runYtDlp(
         tools.ytdlp,
         buildDownloadArgs(job.url, job.options, {
@@ -78,7 +103,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
           formatId: job.formatId,
           forceOverwrite: job.forceOverwrite,
           outputTemplate: job.outputTemplate,
-          rateLimit: perDownloadRate(store.settings().speedLimitKBps, store.settings().maxConcurrent)
+          rateLimit: rateLimit()
         }),
         onLine
       )
@@ -123,7 +148,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     previews.set(key, p)
     if (previews.size > PREVIEW_CACHE) previews.delete(previews.keys().next().value!)
   }
-  const downloadedAt = (key: string): number | undefined => store.findCompleted(key)?.finishedAt
+  const probes = new Map<string, { probe: FileProbe; headers?: FileHeaders }>()
+  const downloadedAt =(key: string): number | undefined => store.findCompleted(key)?.finishedAt
   const removeJob = async (job: Job): Promise<void> => {
     if (ACTIVE.includes(job.status)) throw new Error('Pause or cancel the download before removing it.')
     store.remove(job.id)
@@ -158,6 +184,45 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       if (jobs.length) store.add(jobs, group)
       scheduler.release()
       return { added: jobs.length, duplicates }
+    },
+
+    async probeFile(url, headers) {
+      const probe = await probeFile(url, headers)
+      if (probe.error) deps.log('warn', 'file probe failed', { url, error: probe.error })
+      probes.delete(url)
+      probes.set(url, { probe, headers })
+      if (probes.size > PROBE_CACHE) probes.delete(probes.keys().next().value!)
+      return probe
+    },
+
+    async addFile(req) {
+      const hit = probes.get(req.url)
+      if (!hit) throw new Error('Link expired — add it again.')
+      const s = store.settings()
+      const name = safeFileName(req.name)
+      const key = `file:${req.url.split(/[?#]/)[0]}`
+      const id = randomUUID()
+      const busy = store.jobs().some((j) => j.key === key && j.status !== 'completed' && j.status !== 'cancelled')
+      const job: Job = {
+        id,
+        key,
+        url: req.url,
+        title: name,
+        options: s.lastOptions ?? DEFAULT_OPTIONS, // unused for files; keeps Job's shape
+        outDir: req.outDir,
+        // next to the target folder, so finishing is a rename on the same drive
+        tempDir: join(req.outDir, '.yt-downloader-temp', id),
+        status: 'queued',
+        queueOrder: Math.max(0, ...store.jobs().map((j) => j.queueOrder)) + 1,
+        attempts: 0,
+        createdAt: Date.now(),
+        file: { name, size: hit.probe.size, resumable: hit.probe.resumable, connections: s.fileConnections, ...(hit.headers && { headers: hit.headers }) }
+      }
+      store.add([job])
+      if (req.outDir !== s.fileDownloadDir) store.setSettings({ fileDownloadDir: req.outDir })
+      probes.delete(req.url)
+      scheduler.release()
+      return { added: 1, duplicates: busy ? 1 : 0 }
     },
 
     async jobAction(id, a) {
