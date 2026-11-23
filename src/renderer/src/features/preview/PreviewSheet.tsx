@@ -23,7 +23,7 @@ type Load = { status: 'loading' } | { status: 'error'; error: JobError } | { sta
 // A playlist's quality is a rule for every video ("720p or the best below it").
 const PLAYLIST_HEIGHTS: HeightOption[] = [2160, 1440, 1080, 720, 480, 360].map((height) => ({ height }))
 
-export function initialOptions(s: Settings): DownloadOptions {
+function initialOptions(s: Settings): DownloadOptions {
   return s.lastOptions ?? s.presets.find((p) => p.id === s.defaultPresetId)?.options ?? DEFAULT_OPTIONS
 }
 
@@ -39,6 +39,8 @@ export function PreviewSheet({ request, settings, onClose }: { request: PreviewR
     if (!request) return
     let live = true
     let finished = false
+    // a new link (or a retry) starts from a clean slate: this effect runs only then
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoad({ status: 'loading' })
     setOptions(initialOptions(settings))
     window.api

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link2 } from 'lucide-react'
 import { toast } from 'sonner'
 import i18n from '@/i18n'
 import { linkFromDrop, shouldOfferClipboard } from '@/lib/links'
@@ -8,7 +7,9 @@ import { linkFromDrop, shouldOfferClipboard } from '@/lib/links'
 export function useClipboardOffer(enabled: boolean, jobUrls: string[], onAdd: (url: string) => void): void {
   const last = useRef<string | undefined>(undefined)
   const latest = useRef({ jobUrls, onAdd })
-  latest.current = { jobUrls, onAdd }
+  useEffect(() => {
+    latest.current = { jobUrls, onAdd } // after each render; the handlers below read it when they fire
+  })
 
   useEffect(() => {
     if (!enabled) return
@@ -33,7 +34,9 @@ export function useLinkDrop(onAdd: (url: string) => void): boolean {
   const [dragging, setDragging] = useState(false)
   const depth = useRef(0)
   const latest = useRef(onAdd)
-  latest.current = onAdd
+  useEffect(() => {
+    latest.current = onAdd
+  })
 
   useEffect(() => {
     const enter = (e: DragEvent): void => {
@@ -66,15 +69,4 @@ export function useLinkDrop(onAdd: (url: string) => void): boolean {
     }
   }, [])
   return dragging
-}
-
-export function DropOverlay(): React.JSX.Element {
-  return (
-    <div className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-primary bg-primary/10 backdrop-blur-[1px]">
-      <div className="flex items-center gap-2 rounded-lg bg-background px-4 py-2.5 text-[13px] font-medium shadow-sm">
-        <Link2 aria-hidden className="size-4 text-primary" />
-        {i18n.t('intake.dropHere')}
-      </div>
-    </div>
-  )
 }

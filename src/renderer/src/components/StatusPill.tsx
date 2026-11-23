@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 type Look = 'primary' | 'warning' | 'success' | 'destructive' | 'muted'
 
-export function statusLook(job: Job): { label: string; look: Look } {
+function statusLook(job: Job): { label: string; look: Look } {
   const t = i18n.t
   switch (job.status) {
     case 'queued':
