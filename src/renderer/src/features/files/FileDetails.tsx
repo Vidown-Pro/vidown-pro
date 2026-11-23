@@ -20,13 +20,16 @@ export function FileDetails({
   name,
   onName,
   folder,
-  onFolder
+  onFolder,
+  problem
 }: {
   probe: FileProbe
   name: string
   onName: (n: string) => void
   folder: string
   onFolder: (f: string) => void
+  /** replaces the default "couldn't read the details" line */
+  problem?: string
 }): React.JSX.Element {
   const { t } = useTranslation()
   const browse = async (): Promise<void> => {
@@ -47,10 +50,10 @@ export function FileDetails({
           </p>
         </div>
       </div>
-      {!probe.resumable && !probe.error && <p className="text-[12px] text-warning">{t('file.noResume')}</p>}
-      {probe.error && (
-        <p role="alert" className="flex items-center gap-1.5 text-[12px] text-destructive">
-          <AlertCircle aria-hidden className="size-3.5 shrink-0" /> {t('file.probeFailed')}
+      {!probe.resumable && !probe.error && !problem && <p className="text-[12px] text-warning">{t('file.noResume')}</p>}
+      {(probe.error || problem) && (
+        <p role="alert" className="flex items-start gap-1.5 text-[12px] text-destructive">
+          <AlertCircle aria-hidden className="mt-0.5 size-3.5 shrink-0" /> {problem ?? t('file.probeFailed')}
         </p>
       )}
       <div className="space-y-1">

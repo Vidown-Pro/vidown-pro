@@ -4,6 +4,8 @@ import type {
   AddResult,
   AppState,
   BulkAction,
+  CaptureDecision,
+  CaptureInfo,
   FileProbe,
   GroupAction,
   JobAction,
@@ -21,6 +23,11 @@ export interface Api {
   /** reads a link's file name, size and type; required before addFile */
   probeFile(url: string): Promise<FileProbe>
   addFile(req: AddFileRequest): Promise<AddResult>
+  /** the capture popup: what the browser handed over (null once decided) */
+  captureInfo(id: string): Promise<CaptureInfo | null>
+  captureDecide(id: string, d: CaptureDecision): Promise<void>
+  /** when the browser extension last talked to the app */
+  browserStatus(): Promise<{ seenAt?: number }>
   jobAction(id: string, a: JobAction): Promise<void>
   groupAction(id: string, a: GroupAction): Promise<void>
   /** re-fetch a playlist and queue only videos not seen before */

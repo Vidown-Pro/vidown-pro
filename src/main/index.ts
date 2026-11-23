@@ -2,6 +2,8 @@ import { app, shell, screen, BrowserWindow, dialog, net, Notification, type Tray
 import type { WindowAction } from '@shared/ipc'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { startCapture, type Capture } from './capture'
+import { registerNativeHost } from './capture/register'
 import { createEngine, type Engine } from './engine'
 import { registerIpc } from './ipc'
 import { createLogger } from './log'
@@ -10,10 +12,13 @@ import { strings } from './strings'
 import { createTray } from './tray'
 import icon from '../../resources/icon.png?asset'
 import trayIcon from '../../resources/icon.ico?asset'
+import hostScript from './capture/native-host.cjs?asset&asarUnpack'
 
 let win: BrowserWindow | null = null
 let mini: BrowserWindow | null = null
 let engine: Engine | null = null
+let capture: Capture | null = null
+const captures = new Map<string, BrowserWindow>()
 let tray: Tray | null = null
 let quitting = false
 let trayHintShown = false
@@ -47,6 +52,7 @@ async function quitApp(): Promise<void> {
     if (response !== 0) return
   }
   quitting = true
+  capture?.stop() // open popups hand their downloads back to the browser
   tray?.destroy()
   await engine.shutdown()
   app.exit()
@@ -105,6 +111,45 @@ function toggleMini(): void {
   load(mini, '#mini')
 }
 
+/** The popup for one download the browser handed over; offset so several stay visible. */
+function openCapture(id: string): void {
+  const { workArea } = screen.getPrimaryDisplay()
+  const width = 460
+  const height = 330
+  const n = captures.size
+  const w = new BrowserWindow({
+    width,
+    height,
+    x: Math.round(workArea.x + (workArea.width - width) / 2 + n * 28),
+    y: Math.round(workArea.y + (workArea.height - height) / 2 + n * 28),
+    frame: false,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    alwaysOnTop: true,
+    show: false,
+    title: 'VIDown Pro',
+    icon,
+    webPreferences
+  })
+  guard(w)
+  captures.set(id, w)
+  w.on('ready-to-show', () => {
+    w.show()
+    w.focus()
+  })
+  w.on('closed', () => {
+    captures.delete(id)
+    capture?.closed(id)
+  })
+  load(w, `#capture/${id}`)
+}
+
+function closeCapture(id: string): void {
+  const w = captures.get(id)
+  if (w && !w.isDestroyed()) w.close()
+}
+
 function windowAction(a: WindowAction): void {
   if (a === 'toggleMini') toggleMini()
   else if (a === 'closeMini') mini?.close()
@@ -156,8 +201,10 @@ function createWindow(): BrowserWindow {
 // would write jobs.json. Launching again just brings the open window forward.
 const isFirstInstance = app.requestSingleInstanceLock()
 if (!isFirstInstance) app.exit(0)
-app.on('second-instance', () => {
-  if (win) showMain()
+// "--background" is how the browser's helper starts the app: tray only, no window
+const background = (argv: string[]): boolean => argv.includes('--background')
+app.on('second-instance', (_e, argv) => {
+  if (engine && !background(argv)) showMain()
 })
 
 app.whenReady().then(async () => {
@@ -190,8 +237,14 @@ app.whenReady().then(async () => {
     return
   }
   log('info', 'started', { version: app.getVersion() })
-  registerIpc(engine, () => win, windowAction)
   const e = engine
+  capture = await startCapture({ engine: e, dataDir: userDataDir(), openPopup: openCapture, closePopup: closeCapture, log })
+  registerIpc(e, capture, windowAction)
+  // the browser extension finds the app through these files and registry entries
+  registerNativeHost(join(userDataDir(), 'native-host'), hostScript, {
+    exe: process.execPath,
+    args: app.isPackaged ? ['--background'] : [app.getAppPath(), '--background']
+  }).catch((err) => log('warn', 'browser helper registration failed', String(err)))
   tray = createTray(
     trayIcon,
     {
@@ -204,7 +257,7 @@ app.whenReady().then(async () => {
     () => e.summary(),
     text
   )
-  win = createWindow()
+  if (!background(process.argv)) win = createWindow()
 })
 
 // Windows are hidden, not closed, while the app lives in the tray; quitting goes through quitApp().

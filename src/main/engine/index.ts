@@ -29,7 +29,8 @@ export interface EngineDeps {
   notify(kind: 'completed' | 'failed' | 'playlistCompleted', subject: string, error?: JobError, failed?: number): void
   log(level: 'info' | 'warn' | 'error', msg: string, data?: unknown): void
 }
-export interface Engine extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'windowAction' | 'onSettings'> {
+export interface Engine
+  extends Omit<Api, 'chooseFolder' | 'readClipboard' | 'windowAction' | 'onSettings' | 'captureInfo' | 'captureDecide' | 'browserStatus'> {
   activeCount(): number
   filePath(id: string): string | undefined
   hasJob(id: string): boolean

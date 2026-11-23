@@ -260,6 +260,12 @@ export const en = {
     connections_other: '{{count}} connections',
     oneConnection: "1 connection · can't resume"
   },
+  capture: {
+    title: 'VIDown Pro',
+    close: 'Cancel this download',
+    useBrowser: 'Use browser',
+    browserOnly: "VIDown Pro can't fetch this file by itself (the site only gives it to the browser). Use the browser for this one."
+  },
   mini: {
     open: 'Open the main window',
     close: 'Close the mini window',

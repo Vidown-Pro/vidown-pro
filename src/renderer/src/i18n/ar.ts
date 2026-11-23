@@ -288,6 +288,12 @@ export const ar = {
     connections_other: '{{count}} اتصال',
     oneConnection: 'اتصال واحد · لا يمكن الاستئناف'
   },
+  capture: {
+    title: 'VIDown Pro',
+    close: 'إلغاء هذا التنزيل',
+    useBrowser: 'استخدم المتصفح',
+    browserOnly: 'لا يستطيع VIDown Pro جلب هذا الملف بنفسه (الموقع يعطيه للمتصفح فقط). استخدم المتصفح لهذا الملف.'
+  },
   mini: {
     open: 'فتح النافذة الرئيسية',
     close: 'إغلاق النافذة المصغّرة',

@@ -222,3 +222,10 @@ export interface AddFileRequest {
   name: string
   outDir: string
 }
+/** A download the browser extension handed over, shown in the capture popup. */
+export interface CaptureInfo {
+  url: string
+  probe: FileProbe
+  folder: string
+}
+export type CaptureDecision = { action: 'download'; name: string; outDir: string } | { action: 'browser' } | { action: 'cancel' }
