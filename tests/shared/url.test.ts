@@ -5,8 +5,30 @@ import {
   isHttpUrl,
   isYouTubeUrl,
   looksLikeFileUrl,
-  needsPlaylistChoice
+  needsPlaylistChoice,
+  withExtension
 } from '@shared/url'
+
+describe('withExtension', () => {
+  it('gives a name without an extension the one its type calls for', () => {
+    expect(withExtension('images', 'image/jpeg')).toBe('images.jpg')
+    expect(withExtension('images', 'image/png')).toBe('images.png')
+    expect(withExtension('report', 'application/pdf')).toBe('report.pdf')
+  })
+
+  it('does the same for media behind an unknown ending', () => {
+    expect(withExtension('photo.php', 'image/webp')).toBe('photo.php.webp')
+    expect(withExtension('photo-1523.456', 'image/jpeg')).toBe('photo-1523.456.jpg')
+  })
+
+  it('leaves good names and unknown types alone', () => {
+    expect(withExtension('cat.jpeg', 'image/jpeg')).toBe('cat.jpeg')
+    expect(withExtension('cat.png', 'image/jpeg')).toBe('cat.png')
+    expect(withExtension('setup.log', 'text/plain')).toBe('setup.log')
+    expect(withExtension('data', 'application/octet-stream')).toBe('data')
+    expect(withExtension('data', undefined)).toBe('data')
+  })
+})
 
 describe('isHttpUrl', () => {
   it('accepts http(s) links', () => {

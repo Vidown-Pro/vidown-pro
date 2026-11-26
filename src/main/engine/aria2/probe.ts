@@ -1,4 +1,5 @@
 import type { FileHeaders, FileProbe } from '@shared/types'
+import { withExtension } from '@shared/url'
 import { cookieHeader } from './cookies'
 import { safeFileName } from './files'
 
@@ -64,8 +65,11 @@ export async function probeFile(
     const size = total ? Number(total) : length ? Number(length) : undefined
     return {
       url,
-      name: safeFileName(
-        nameFromDisposition(res.headers.get('content-disposition')) ?? nameFromUrl(res.url || url)
+      name: withExtension(
+        safeFileName(
+          nameFromDisposition(res.headers.get('content-disposition')) ?? nameFromUrl(res.url || url)
+        ),
+        mime
       ),
       size: size && size > 0 ? size : undefined,
       resumable: res.status === 206 || res.headers.get('accept-ranges')?.toLowerCase() === 'bytes',

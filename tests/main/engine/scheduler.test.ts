@@ -212,6 +212,22 @@ describe('Scheduler completion', () => {
     expect(notes).toEqual([['completed', 'j1']])
   })
 
+  it('a file download is not failed because an older download once had the same path', async () => {
+    const file = { name: 'images.jpg', resumable: true, connections: 8 }
+    const path = 'D:\\Downloads\\images.jpg'
+    // the first one finished, then the user deleted or renamed its file, so the name is free again
+    await setup([
+      mkJob(1, { key: 'file:a', file, status: 'completed', filePath: path }),
+      mkJob(2, { key: 'file:b', file })
+    ])
+    sched.tick()
+    files.set(path, { size: 10, mtimeMs: 20_000 })
+    runs[0].out(`@@FILE ${path}`)
+    runs[0].exit(0)
+    await settle()
+    expect(job('j2')).toMatchObject({ status: 'completed', filePath: path })
+  })
+
   it('exit 0 without file is a failure', async () => {
     await setup([mkJob(1)])
     sched.tick()

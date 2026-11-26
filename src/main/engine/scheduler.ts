@@ -321,8 +321,11 @@ export class Scheduler {
 
   private async complete(job: Job, st: RunState, base: Partial<Job>): Promise<void> {
     const path = st.filePath // only this run's @@FILE counts, never a path from an earlier run
+    // yt-dlp only: a file download always gets a free name, so an older record with the same path
+    // (its file since deleted or renamed) is no clash
     const owner =
       path &&
+      !job.file &&
       this.store
         .jobs()
         .find((j) => j.key !== job.key && j.filePath?.toLowerCase() === path.toLowerCase())

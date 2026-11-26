@@ -47,6 +47,11 @@ beforeAll(async () => {
         .end()
     if (route === '/404') return void res.writeHead(404).end()
     if (route === '/403') return void res.writeHead(403).end()
+    // like an image host: no extension in the link and no file name, only the type
+    if (route === '/images')
+      return void res
+        .writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': 4 })
+        .end('jpg!')
     if (route === '/page')
       return void res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html></html>')
     const body = path === '/resume.zip' ? big : data
@@ -189,6 +194,16 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     expect(logs.some((l) => l.includes('job failed'))).toBe(true)
     expect(logs.join('\n')).not.toMatch(/SECRET/) // ...without the keys
     expect(logs.join('\n')).toContain('127.0.0.1') // only the site
+  })
+
+  it('names a picture from an extension-less link properly, again after it was deleted', async () => {
+    const first = await add('/images?q=1')
+    const a = await waitFor(first.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(a.filePath).toBe(join(dir, 'Downloads', 'images.jpg'))
+    await rm(a.filePath!)
+    const second = await add('/images?q=2') // the same name is free again
+    const b = await waitFor(second.id, (j) => j.status === 'completed' || j.status === 'failed')
+    expect(b).toMatchObject({ status: 'completed', filePath: a.filePath })
   })
 
   it('reports a missing file and an expired link', async () => {
