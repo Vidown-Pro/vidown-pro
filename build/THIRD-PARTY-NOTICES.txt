@@ -7,7 +7,7 @@ program from the "bin" folder next to the app, and is covered by its own license
 not by VIDown Pro's. The full license texts are at the end of this file.
 
 
-1. yt-dlp 2026.10.26
+1. yt-dlp 2026.11.23
    Used to read and download videos from YouTube and other sites.
    License: The Unlicense (public domain dedication).
    Source and license: https://github.com/yt-dlp/yt-dlp

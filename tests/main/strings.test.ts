@@ -25,7 +25,7 @@ describe('main-process strings', () => {
   })
   it('error text by kind, unknown keeps the original message', () => {
     expect(strings('ar').error({ kind: 'network', message: 'x', details: '' })).toBe(
-      'مشكلة في الشبكة — ستتم إعادة المحاولة تلقائيًا.'
+      'مشكلة في الشبكة.'
     )
     expect(strings('en').error({ kind: 'unknown', message: 'boom', details: '' })).toBe('boom')
   })

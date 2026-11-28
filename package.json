@@ -21,6 +21,7 @@
     "build:win": "npm run build && electron-builder --win",
     "test": "vitest run --exclude \"tests/smoke/**\"",
     "test:smoke": "vitest run tests/smoke",
+    "test:e2e": "npm run build && node tests/e2e/run.mjs",
     "fetch-bin": "node scripts/fetch-binaries.mjs",
     "make-icons": "node scripts/make-icons.mjs"
   },
@@ -47,6 +48,7 @@
     "eslint-plugin-react-refresh": "^0.5.7",
     "i18next": "^27.1.1",
     "lucide-react": "^1.73.0",
+    "playwright-core": "^1.65.1",
     "prettier": "^3.9.10",
     "radix-ui": "^1.8.1",
     "react": "^19.3.0",

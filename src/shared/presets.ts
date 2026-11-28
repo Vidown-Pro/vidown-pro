@@ -44,6 +44,10 @@ export function defaultSettings(downloadDir: string, fileDownloadDir = downloadD
     watchClipboard: true,
     closeToTray: true,
     language: 'en',
+    scheduleEnabled: false,
+    scheduleFrom: '01:00',
+    scheduleTo: '07:00',
+    pauseOnMetered: false,
     presets: BUILT_IN_PRESETS
   }
 }

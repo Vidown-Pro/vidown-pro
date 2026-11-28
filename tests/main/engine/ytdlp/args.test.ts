@@ -63,6 +63,26 @@ describe('buildDownloadArgs base', () => {
   })
 })
 
+describe('a page sent from the browser', () => {
+  const web = { referer: 'https://blog.com/', userAgent: 'UA', cookieFile: 'C\\1.txt' }
+  it('passes its headers and cookie file to both the preview and the download', () => {
+    for (const a of [
+      buildPreviewArgs(U, t, undefined, web),
+      buildDownloadArgs(U, video(), { ...ctx, web })
+    ]) {
+      expect(pairs(a, '--add-headers')).toEqual(['Referer:https://blog.com/', 'User-Agent:UA'])
+      expect(pair(a, '--cookies')).toBe('C\\1.txt')
+      expect(a.slice(-2)).toEqual(['--', U])
+    }
+  })
+  it('adds nothing for a pasted link', () => {
+    for (const a of [buildPreviewArgs(U, t), buildDownloadArgs(U, video(), ctx)]) {
+      expect(a).not.toContain('--add-headers')
+      expect(a).not.toContain('--cookies')
+    }
+  })
+})
+
 describe('video formats', () => {
   it('mkv 720 sorts by res and merges to mkv', () => {
     const a = buildDownloadArgs(U, video(), ctx)
@@ -107,7 +127,7 @@ describe('video formats', () => {
 describe('audio formats', () => {
   it('mp3 converts at the chosen bitrate with tags', () => {
     const a = buildDownloadArgs(U, audio({ audioFormat: 'mp3', mp3Kbps: 192 }), ctx)
-    expect(pair(a, '-f')).toBe('ba')
+    expect(pair(a, '-f')).toBe('ba/b')
     expect(a).toContain('-x')
     expect(pair(a, '--audio-format')).toBe('mp3')
     expect(pair(a, '--audio-quality')).toBe('192K')
@@ -121,13 +141,13 @@ describe('audio formats', () => {
   })
   it('m4a keeps the original stream', () => {
     const a = buildDownloadArgs(U, audio({ audioFormat: 'm4a' }), ctx)
-    expect(pair(a, '-f')).toBe('ba[ext=m4a]/ba')
+    expect(pair(a, '-f')).toBe('ba[ext=m4a]/ba/b')
     expect(pair(a, '--audio-format')).toBe('m4a')
     expect(a).not.toContain('--audio-quality')
   })
   it('opus keeps the original stream', () => {
     const a = buildDownloadArgs(U, audio({ audioFormat: 'opus' }), ctx)
-    expect(pair(a, '-f')).toBe('ba[acodec=opus]/ba')
+    expect(pair(a, '-f')).toBe('ba[acodec=opus]/ba/b')
     expect(pair(a, '--audio-format')).toBe('opus')
   })
 })
@@ -226,7 +246,7 @@ describe('resume and overwrite', () => {
     ).toBe('299+258/bv*[ext=webm]+ba[ext=webm]/b[ext=webm]')
     expect(
       pair(buildDownloadArgs(U, audio({ audioFormat: 'm4a' }), { ...ctx, formatId: '140' }), '-f')
-    ).toBe('140/ba[ext=m4a]/ba')
+    ).toBe('140/ba[ext=m4a]/ba/b')
   })
   it('uses the job output template when given', () => {
     expect(

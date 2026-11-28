@@ -11,6 +11,7 @@ export const isFolder = (v: unknown): v is string =>
 /** An id made by the app (a UUID or the extension's download number). */
 export const isId = (v: unknown): v is string => isStr(v, 64)
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean'
+const isTime = (v: unknown): boolean => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 const oneOf = <T>(v: unknown, list: readonly T[]): v is T => list.includes(v as T)
 
 export function isValidOptions(o: unknown): o is DownloadOptions {
@@ -57,6 +58,10 @@ const CHECKS: { [K in keyof Settings]-?: (v: unknown) => boolean } = {
   fileDownloadDir: isFolder,
   fileConnections: (v) => isInt(v, 1, 16),
   captureBrowserDownloads: isBool,
+  scheduleEnabled: isBool,
+  scheduleFrom: isTime,
+  scheduleTo: isTime,
+  pauseOnMetered: isBool,
   presets: (v) => Array.isArray(v) && v.length <= 100 && v.every(isPreset),
   lastOptions: isValidOptions
 }

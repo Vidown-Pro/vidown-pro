@@ -25,7 +25,10 @@ export async function reconcile(store: JobStore, deps: RecoveryDeps): Promise<nu
     }
     if (UNFINISHED.includes(job.status)) {
       interrupted++
-      store.update(job.id, { status: 'interrupted', resumeBytes: await deps.dirBytes(job.tempDir) })
+      // several connections leave gaps in a file download, so its size on disk says too much
+      const resumeBytes =
+        (job.file && job.progress?.downloaded) || (await deps.dirBytes(job.tempDir))
+      store.update(job.id, { status: 'interrupted', resumeBytes })
     }
   }
   return interrupted

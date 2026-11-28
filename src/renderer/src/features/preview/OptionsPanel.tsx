@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { BookmarkPlus } from 'lucide-react'
+import { RadioGroup } from 'radix-ui'
+import { Segmented } from '@/components/Segmented'
 import { useTranslation } from 'react-i18next'
 import type {
   AudioFormat,
@@ -42,39 +44,31 @@ interface Props {
 
 const focusRing = 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
 
+/** One row in a list of qualities; the list around it is the radio group. */
 function Choice({
-  selected,
-  onSelect,
+  value,
   label,
   hint,
   detail
 }: {
-  selected: boolean
-  onSelect: () => void
+  value: string
   label: string
   hint?: string
   detail?: string
 }): React.JSX.Element {
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      onClick={onSelect}
+    <RadioGroup.Item
+      value={value}
       className={cn(
-        'flex h-9 w-full items-center gap-3 rounded-md border px-3 text-start text-[13px] transition-colors duration-150',
-        focusRing,
-        selected ? 'border-primary bg-primary/5' : 'border-transparent hover:bg-muted'
+        'group flex h-9 w-full items-center gap-3 rounded-md border border-transparent px-3 text-start text-[13px] transition-colors duration-150 hover:bg-muted data-[state=checked]:border-primary data-[state=checked]:bg-primary/5',
+        focusRing
       )}
     >
       <span
         aria-hidden
-        className={cn(
-          'flex size-4 items-center justify-center rounded-full border',
-          selected ? 'border-primary' : 'border-input'
-        )}
+        className="flex size-4 items-center justify-center rounded-full border border-input group-data-[state=checked]:border-primary"
       >
-        {selected && <span className="size-2 rounded-full bg-primary" />}
+        <RadioGroup.Indicator className="size-2 rounded-full bg-primary" />
       </span>
       <span className="font-medium">{label}</span>
       {hint && <span className="text-[12px] text-muted-foreground">{hint}</span>}
@@ -83,46 +77,7 @@ function Choice({
           {detail}
         </span>
       )}
-    </button>
-  )
-}
-
-function Segmented<T extends string>({
-  value,
-  items,
-  onChange,
-  label
-}: {
-  value: T
-  items: { value: T; label: string }[]
-  onChange: (v: T) => void
-  label: string
-}): React.JSX.Element {
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="grid auto-cols-fr grid-flow-col gap-1 rounded-lg bg-muted p-1"
-    >
-      {items.map((i) => (
-        <button
-          key={i.value}
-          type="button"
-          role="radio"
-          aria-checked={value === i.value}
-          onClick={() => onChange(i.value)}
-          className={cn(
-            'h-8 rounded-md text-[13px] font-medium transition-colors duration-150',
-            focusRing,
-            value === i.value
-              ? 'bg-background shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
-        >
-          {i.label}
-        </button>
-      ))}
-    </div>
+    </RadioGroup.Item>
   )
 }
 
@@ -208,6 +163,7 @@ function Subtitles({
             />
           </label>
           <Segmented
+            fill
             label={t('options.subOutput')}
             value={value.embed ? 'embed' : 'file'}
             onChange={(v) => set({ embed: v === 'embed' })}
@@ -261,16 +217,23 @@ export function OptionsPanel(props: Props): React.JSX.Element {
       bytes: durationSec ? estimateMp3Size(durationSec, 128) : undefined
     }
   ]
-  const audioChoice = (a: (typeof audio)[number]): React.JSX.Element => (
-    <Choice
-      key={a.label}
-      selected={
-        options.audioFormat === a.format && (a.format !== 'mp3' || options.mp3Kbps === a.kbps)
-      }
-      onSelect={() => set({ audioFormat: a.format, ...(a.kbps && { mp3Kbps: a.kbps }) })}
-      label={a.label}
-      detail={size(a.bytes)}
-    />
+  const chosenAudio = audio.find(
+    (a) => options.audioFormat === a.format && (a.format !== 'mp3' || options.mp3Kbps === a.kbps)
+  )?.label
+  const audioGroup = (list: typeof audio, label: string): React.JSX.Element => (
+    <RadioGroup.Root
+      aria-label={label}
+      className="space-y-1"
+      value={chosenAudio ?? ''}
+      onValueChange={(v) => {
+        const a = list.find((x) => x.label === v)!
+        set({ audioFormat: a.format, ...(a.kbps && { mp3Kbps: a.kbps }) })
+      }}
+    >
+      {list.map((a) => (
+        <Choice key={a.label} value={a.label} label={a.label} detail={size(a.bytes)} />
+      ))}
+    </RadioGroup.Root>
   )
 
   return (
@@ -341,27 +304,27 @@ export function OptionsPanel(props: Props): React.JSX.Element {
             <h3 className="text-[12px] font-medium text-muted-foreground">
               {showSizes ? t('options.quality') : t('options.qualityPlaylist')}
             </h3>
-            <div role="radiogroup" aria-label={t('options.quality')} className="space-y-1">
-              <Choice
-                selected={shownHeight === null}
-                onSelect={() => set({ maxHeight: null })}
-                label={t('options.best')}
-                detail={size(heights[0]?.size)}
-              />
+            <RadioGroup.Root
+              aria-label={t('options.quality')}
+              className="space-y-1"
+              value={String(shownHeight)}
+              onValueChange={(v) => set({ maxHeight: v === 'null' ? null : Number(v) })}
+            >
+              <Choice value="null" label={t('options.best')} detail={size(heights[0]?.size)} />
               {heights.map((h) => (
                 <Choice
                   key={h.height}
-                  selected={shownHeight === h.height}
-                  onSelect={() => set({ maxHeight: h.height })}
+                  value={String(h.height)}
                   label={`${h.height}p`}
                   detail={size(h.size)}
                 />
               ))}
-            </div>
+            </RadioGroup.Root>
           </section>
           <section className="space-y-1.5">
             <h3 className="text-[12px] font-medium text-muted-foreground">{t('options.format')}</h3>
             <Segmented<Container>
+              fill
               label={t('options.format')}
               value={options.container}
               onChange={(container) => set({ container })}
@@ -387,17 +350,13 @@ export function OptionsPanel(props: Props): React.JSX.Element {
             <h3 className="text-[12px] font-medium text-muted-foreground">
               {t('options.original')}
             </h3>
-            <div role="radiogroup" aria-label={t('options.originalAudio')} className="space-y-1">
-              {audio.slice(0, 2).map(audioChoice)}
-            </div>
+            {audioGroup(audio.slice(0, 2), t('options.originalAudio'))}
           </section>
           <section className="space-y-1.5">
             <h3 className="text-[12px] font-medium text-muted-foreground">
               {t('options.converted')}
             </h3>
-            <div role="radiogroup" aria-label={t('options.convertedAudio')} className="space-y-1">
-              {audio.slice(2).map(audioChoice)}
-            </div>
+            {audioGroup(audio.slice(2), t('options.convertedAudio'))}
           </section>
         </>
       )}
@@ -405,6 +364,7 @@ export function OptionsPanel(props: Props): React.JSX.Element {
       <section className="space-y-1.5">
         <h3 className="text-[12px] font-medium text-muted-foreground">{t('options.sponsor')}</h3>
         <Segmented<SponsorBlockMode>
+          fill
           label={t('options.sponsor')}
           value={options.sponsorBlock ?? 'off'}
           onChange={(sponsorBlock) => set({ sponsorBlock })}

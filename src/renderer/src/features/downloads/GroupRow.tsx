@@ -16,6 +16,8 @@ import type { Group, GroupAction, Job } from '@shared/types'
 import { ProgressBar } from '@/components/ProgressBar'
 import { Thumbnail } from '@/components/Thumbnail'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { selectionState } from '@/lib/selection'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -23,7 +25,8 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import i18n from '@/i18n'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
+import { checkForNew } from '@/lib/playlist'
 import { groupProgress } from '@/lib/groups'
 import { cn, errorMessage } from '@/lib/utils'
 import { JobRow } from './JobRow'
@@ -32,17 +35,6 @@ const ACTIVE = new Set(['starting', 'downloading', 'processing', 'pausing'])
 
 function act(group: Group, a: GroupAction): void {
   window.api.groupAction(group.id, a).catch((e) => toast.error(errorMessage(e)))
-}
-
-async function checkForNew(group: Group): Promise<void> {
-  const id = toast.loading(i18n.t('group.checking'))
-  try {
-    const { added } = await window.api.checkPlaylist(group.id)
-    if (added) toast.success(i18n.t('group.added', { count: added }), { id })
-    else toast.info(i18n.t('group.noNew'), { id })
-  } catch (e) {
-    toast.error(errorMessage(e), { id })
-  }
 }
 
 function Action({
@@ -66,9 +58,25 @@ function Action({
   )
 }
 
-export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.JSX.Element {
+export function GroupRow({
+  group,
+  jobs,
+  selected,
+  onSelect
+}: {
+  group: Group
+  jobs: Job[]
+  selected: ReadonlySet<string>
+  onSelect: (ids: string[], on: boolean) => void
+}): React.JSX.Element {
   const { t } = useTranslation()
+  const ids = jobs.map((j) => j.id)
+  const checked = selectionState(ids, selected)
   const [open, setOpen] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const hasData = jobs.some(
+    (j) => j.status !== 'completed' && (j.progress?.downloaded || j.resumeBytes)
+  )
   const p = groupProgress(jobs)
   const queued = jobs.filter((j) => j.status === 'queued').length
   const paused = jobs.filter((j) => j.status === 'paused' || j.status === 'interrupted').length
@@ -93,7 +101,19 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
 
   return (
     <li className="rounded-lg">
-      <div className="flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150 hover:bg-muted/50">
+      <div
+        className={cn(
+          'flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150',
+          checked === true ? 'bg-accent/60' : 'hover:bg-muted/50'
+        )}
+      >
+        <label className="-m-2 flex shrink-0 p-2">
+          <Checkbox
+            checked={checked}
+            onCheckedChange={() => onSelect(ids, checked !== true)}
+            aria-label={t('actions.select', { title: group.title })}
+          />
+        </label>
         <button
           type="button"
           aria-expanded={open}
@@ -117,8 +137,9 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
           </span>
         </div>
         <div className="min-w-0 flex-1 space-y-1.5">
-          <p className="truncate text-[13px] font-medium" title={group.title} dir="auto">
-            {group.title}
+          {/* the direction goes on the text alone: the line stays aligned with the rest of the row */}
+          <p className="truncate text-[13px] font-medium" title={group.title}>
+            <span dir="auto">{group.title}</span>
           </p>
           <p className="truncate text-[12px] text-muted-foreground">
             {[group.uploader, t('group.playlist')].filter(Boolean).join(' · ')}
@@ -155,10 +176,13 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => void checkForNew(group)}>
+              <DropdownMenuItem onSelect={() => void checkForNew(group.id)}>
                 <RefreshCw /> {t('group.checkNew')}
               </DropdownMenuItem>
-              <DropdownMenuItem disabled={allDone} onSelect={() => act(group, 'cancel')}>
+              <DropdownMenuItem
+                disabled={allDone}
+                onSelect={() => (hasData ? setAsking(true) : act(group, 'cancel'))}
+              >
                 <X /> {t('group.cancelRemaining')}
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -172,13 +196,22 @@ export function GroupRow({ group, jobs }: { group: Group; jobs: Job[] }): React.
           </DropdownMenu>
         </div>
       </div>
+      <ConfirmDialog
+        open={asking}
+        title={t('group.cancelTitle')}
+        body={t('group.cancelBody', { title: group.title })}
+        keep={t('job.keep')}
+        confirm={t('group.cancelRemaining')}
+        onConfirm={() => act(group, 'cancel')}
+        onClose={() => setAsking(false)}
+      />
       {open && (
         <ul
           className="ms-9 space-y-0.5 border-s ps-2"
           aria-label={t('group.videos', { title: group.title })}
         >
           {jobs.map((j) => (
-            <JobRow key={j.id} job={j} />
+            <JobRow key={j.id} job={j} selected={selected.has(j.id)} onSelect={onSelect} />
           ))}
         </ul>
       )}

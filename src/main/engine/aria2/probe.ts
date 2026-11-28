@@ -11,13 +11,23 @@ const decode = (s: string): string => {
   }
 }
 
+/**
+ * fetch reads a header one byte per character, but many sites put the name in it as raw UTF-8 (Arabic
+ * names, for one). Read it as UTF-8 when it is valid UTF-8; otherwise it really was one byte each.
+ */
+function rawUtf8(s: string): string {
+  if ([...s].some((c) => c.charCodeAt(0) > 255)) return s // already decoded
+  const text = Buffer.from(s, 'latin1').toString('utf8')
+  return text.includes('�') ? s : text
+}
+
 /** File name from a Content-Disposition header: `filename*=UTF-8''…` wins over `filename="…"`. */
 export function nameFromDisposition(cd: string | null): string | undefined {
   if (!cd) return undefined
   const star = /filename\*\s*=\s*[^']*'[^']*'([^;]+)/i.exec(cd)
   if (star) return decode(star[1].trim().replace(/^"|"$/g, ''))
   const plain = /filename\s*=\s*("([^"]*)"|[^;]+)/i.exec(cd)
-  return plain ? (plain[2] ?? plain[1]).trim() || undefined : undefined
+  return plain ? rawUtf8((plain[2] ?? plain[1]).trim()) || undefined : undefined
 }
 
 /** The last part of the link's path, or the site name when the path is empty. */

@@ -1,13 +1,15 @@
 import { app, shell, screen, BrowserWindow, dialog, net, Notification, type Tray } from 'electron'
-import type { WindowAction } from '@shared/ipc'
+import { VIDEO_EVENT, type WindowAction } from '@shared/ipc'
+import type { PowerAction } from '@shared/types'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { startCapture, type Capture } from './capture'
 import { registerNativeHost } from './capture/register'
 import { createEngine, type Engine } from './engine'
 import { registerIpc } from './ipc'
-import { createLogger } from './log'
+import { createLogger, type Logger } from './log'
 import { bundledBinDir, userDataDir } from './paths'
+import { isMetered, runPowerAction } from './power'
 import { strings } from './strings'
 import { createTray } from './tray'
 import icon from '../../resources/icon.png?asset'
@@ -22,6 +24,7 @@ const captures = new Map<string, BrowserWindow>()
 let tray: Tray | null = null
 let quitting = false
 let trayHintShown = false
+let log: Logger = () => {}
 
 const text = (): ReturnType<typeof strings> => strings(engine?.settings().language ?? 'en')
 
@@ -33,6 +36,49 @@ function showMain(): void {
   if (win.isMinimized()) win.restore()
   win.show()
   win.focus()
+}
+
+/** The browser's player button: the main window comes forward and asks for the link. */
+function showVideo(): void {
+  showMain()
+  // the browser is in front and Windows won't let another app take focus; this still raises the window
+  win!.setAlwaysOnTop(true)
+  win!.show()
+  win!.setAlwaysOnTop(false)
+  win!.focus()
+  win!.webContents.send(VIDEO_EVENT) // a window still loading misses this and asks on its own
+}
+
+/** Everything has downloaded: give the user a minute to stop it, then sleep or shut down. */
+async function whenAllDone(action: Exclude<PowerAction, 'none'>): Promise<void> {
+  showMain()
+  const countdown = new AbortController()
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    countdown.abort()
+  }, 60_000)
+  const { response } = await dialog.showMessageBox(win!, {
+    type: 'warning',
+    buttons: [text().cancel, text().powerNow[action]],
+    defaultId: 0,
+    cancelId: 0,
+    message: text().powerTitle[action],
+    detail: text().powerDetail,
+    signal: countdown.signal
+  })
+  clearTimeout(timer)
+  if (!timedOut && response !== 1) return
+  // a test run must never put the PC to sleep or turn it off
+  if (process.env.VIDOWN_PIPE_SUFFIX) {
+    log('info', 'power action skipped in a test run', { action })
+    return
+  }
+  if (action === 'shutdown') {
+    quitting = true
+    await engine?.shutdown() // saves the list before Windows closes the app
+  }
+  await runPowerAction(action)
 }
 
 /** Quitting pauses active downloads (they come back as "interrupted") and flushes state to disk. */
@@ -67,6 +113,9 @@ const webPreferences = {
 
 /** Both windows only ever show the app: no navigation away (a dropped link/file would load it and get window.api). */
 function guard(w: BrowserWindow): void {
+  // run from source, the program is electron.exe and the taskbar shows its logo: name the icon per window
+  if (!app.isPackaged)
+    w.setAppDetails({ appId: 'com.vidownpro.app.dev', appIconPath: trayIcon, appIconIndex: 0 })
   w.webContents.setWindowOpenHandler((details) => {
     if (details.url.startsWith('https://')) shell.openExternal(details.url)
     return { action: 'deny' }
@@ -217,7 +266,7 @@ app.whenReady().then(async () => {
   electronApp.setAppUserModelId('com.vidownpro.app')
   app.on('browser-window-created', (_, window) => optimizer.watchWindowShortcuts(window))
 
-  const log = createLogger(join(userDataDir(), 'logs'))
+  log = createLogger(join(userDataDir(), 'logs'))
   try {
     engine = await createEngine({
       dataDir: userDataDir(),
@@ -225,6 +274,10 @@ app.whenReady().then(async () => {
       defaultDownloadDir: app.getPath('videos'),
       defaultFileDir: app.getPath('downloads'),
       isOnline: () => net.isOnline(),
+      trash: (path) => shell.trashItem(path),
+      isMetered,
+      allDone: (action) =>
+        void whenAllDone(action).catch((err) => log('error', 'power action failed', String(err))),
       notify: (kind, subject, error, failed) => {
         if (win?.isFocused() || !Notification.isSupported()) return
         const s = text()
@@ -255,6 +308,7 @@ app.whenReady().then(async () => {
     dataDir: userDataDir(),
     openPopup: openCapture,
     closePopup: closeCapture,
+    showVideo,
     log
   })
   registerIpc(e, capture, windowAction)

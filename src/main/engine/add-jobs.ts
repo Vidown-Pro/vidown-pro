@@ -37,13 +37,15 @@ const PLAIN = '%(title)s.%(ext)s'
 const fileName = (template: string, title: string): string =>
   template.replace('%(title)s', title.trim()).toLocaleLowerCase()
 
-/** Playlist videos to queue on "Check for new videos": not in this playlist's list (any status), not downloaded elsewhere. */
+/** Playlist videos to queue on "Check for new videos": not in this playlist's list (any status), not downloaded before. */
 export function newPlaylistKeys(
   preview: PlaylistPreview,
   groupJobs: Job[],
-  allJobs: Job[]
+  allJobs: Job[],
+  history: string[] = []
 ): string[] {
   const known = new Set([
+    ...history,
     ...groupJobs.map((j) => j.key),
     ...allJobs.filter((j) => j.status === 'completed').map((j) => j.key)
   ])
@@ -87,7 +89,11 @@ export function buildJobs(
     const id = newId()
     // a different video (or this one at other options) already headed for the same file name:
     // put the video id in the name so neither is mistaken for the other
-    const name = fileName(prefix + PLAIN, e.title)
+    // a stream's own title is "master" or "index": its file is named after the page instead
+    const stream = preview.kind === 'video' && preview.fromStream
+    const base = stream ? sanitizeFolderName(e.title).replaceAll('%', '%%') : '%(title)s'
+    const plain = `${base}.%(ext)s`
+    const name = fileName(prefix + plain, e.title)
     const clash = [...existing, ...jobs].some(
       (j) =>
         fileName(j.outputTemplate ?? PLAIN, j.title) === name &&
@@ -95,9 +101,9 @@ export function buildJobs(
         (j.key !== e.key || optionsKey(j.options) !== wanted)
     )
     const template = clash
-      ? `${prefix}%(title)s [%(id)s].%(ext)s`
-      : prefix
-        ? prefix + PLAIN
+      ? `${prefix}${base} [${stream ? id.slice(0, 8) : '%(id)s'}].%(ext)s`
+      : prefix || stream
+        ? prefix + plain
         : undefined
     jobs.push({
       id,

@@ -1,15 +1,25 @@
 {
   "manifest_version": 3,
   "name": "VIDown Pro",
-  "version": "1.0.0",
-  "description": "Sends your browser downloads to the VIDown Pro app: faster downloads you can pause and resume.",
+  "version": "1.2.0",
+  "description": "Sends browser downloads and videos to the VIDown Pro app: downloads you can pause and resume.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtYx5GJQEnjf+Wt+K6xafrPw+iDXrUK8Vu2XhBcWqr+YizN1caJPFMal1ItPIRsyBTSWhcj37T4uX9+cq2j3Y4sOVuZNe6chU8McbjLKbqOEleqFKf7iH8gSRE1cY94OdepgJ98DbNTK4TAAfK5yWUq5dvUsMOqEbQ9+hex1xLOsjv1pYmwD/uXjC+EyLZgvVtuYPOi3Q1/X25CKUNWqcoamQ7Z+qsKMvDwLtkWU800JtabYir65nIrF2WWRXCSdhscIKs2IJndR1snCsxGdbBX9T0XZaKfORr+po/pXav2rzHnFFo1STeiEGAWUkYkkFsA/ofoic4lxbx7IghfxfGQIDAQAB",
   "minimum_chrome_version": "110",
-  "permissions": ["downloads", "cookies", "nativeMessaging", "storage"],
+  "permissions": [
+    "downloads",
+    "cookies",
+    "nativeMessaging",
+    "storage",
+    "webRequest",
+    "contextMenus"
+  ],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    { "matches": ["http://*/*", "https://*/*"], "js": ["video.js"], "all_frames": true }
+  ],
   "action": {
-    "default_title": "VIDown Pro is catching downloads. Click to turn off.",
+    "default_title": "VIDown Pro is catching downloads and videos. Click to turn off.",
     "default_icon": { "16": "icons/16.png", "32": "icons/32.png" }
   },
   "icons": {

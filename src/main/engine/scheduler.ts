@@ -10,6 +10,12 @@ export interface SchedulerDeps {
   store: JobStore
   start(job: Job, onLine: (line: string, stream: 'out' | 'err') => void): RunHandle
   isOnline(): boolean
+  /** false while the schedule or a metered connection says to wait */
+  allowed?(): boolean
+  /** bytes newly downloaded, as the tools report them */
+  downloaded?(bytes: number): void
+  /** a download has just finished, or given up for good */
+  ended?(): void
   statFile(path: string): Promise<{ size: number; mtimeMs: number } | null>
   /** a job's partial files, and anything else kept only for it (cookies) */
   removeJobFiles(job: Job): Promise<void>
@@ -25,7 +31,8 @@ const PAUSED: JobStatus[] = ['paused', 'interrupted']
 const RETRYABLE: JobStatus[] = ['paused', 'interrupted', 'failed', 'cancelled']
 const TERMINAL: JobStatus[] = ['completed', 'failed', 'cancelled']
 
-type Intent = 'pause' | 'cancel' | 'shutdown'
+/** wait = stopped by the schedule or a metered connection: back to the queue */
+type Intent = 'pause' | 'cancel' | 'shutdown' | 'wait'
 interface RunState {
   handle: RunHandle
   finished: Promise<void>
@@ -33,6 +40,8 @@ interface RunState {
   finishedParts: number
   sawProgress: boolean
   prevDownloaded: number
+  /** the byte count of the last progress line of the current part */
+  seen?: number
   filePath?: string
 }
 
@@ -56,7 +65,8 @@ export class Scheduler {
   }
 
   tick(): void {
-    if (this.stopped || this.held || !this.deps.isOnline()) return
+    if (this.stopped || this.held || !this.deps.isOnline() || this.deps.allowed?.() === false)
+      return
     const active = this.store.jobs().filter((j) => ACTIVE.includes(j.status))
     const free = {
       video: this.store.settings().maxConcurrent - active.filter((j) => !j.file).length,
@@ -158,6 +168,28 @@ export class Scheduler {
     const running = ids.filter((id) => this.runs.has(id))
     const idle = ids.filter((id) => !this.runs.has(id))
     await Promise.all([...idle, ...running].map((id) => this.cancel(id)))
+  }
+
+  /** Stops what is downloading and puts it back in the queue. A merge or conversion is left to finish. */
+  async suspend(): Promise<void> {
+    const ids = [...this.runs.keys()].filter(
+      (id) =>
+        !this.intents.has(id) && ['starting', 'downloading'].includes(this.store.get(id)!.status)
+    )
+    await Promise.all(
+      ids.map((id) => {
+        this.intents.set(id, 'wait')
+        this.store.update(id, { status: 'pausing' })
+        return this.runs.get(id)!.handle.kill()
+      })
+    )
+  }
+
+  /** Cancels these and returns only once their processes are gone and their partial files erased. */
+  async cancelAndWait(ids: string[]): Promise<void> {
+    const running = ids.map((id) => this.runs.get(id)?.finished)
+    await this.cancelMany(ids)
+    await Promise.all(running)
   }
 
   replace(id: string): void {
@@ -273,6 +305,7 @@ export class Scheduler {
         })
         break
       case 'progress': {
+        this.count(st, ev.downloaded, ev.finished)
         if (ev.finished) {
           st.finishedParts++
           break
@@ -298,6 +331,17 @@ export class Scheduler {
     }
   }
 
+  /** Adds up what is new since the last progress line, for the "data used" figure. */
+  private count(st: RunState, bytes: number, finished: boolean): void {
+    // a "finished" line with nothing before it is a part that was already on disk
+    if (finished && st.seen === undefined) return
+    // the first line of a resumed download includes what an earlier run fetched
+    const from = st.seen ?? (bytes >= st.prevDownloaded ? st.prevDownloaded : 0)
+    const added = bytes >= from ? bytes - from : bytes // smaller = the next part has begun
+    if (added > 0) this.deps.downloaded?.(added)
+    st.seen = finished ? 0 : bytes
+  }
+
   private async onExit(id: string, st: RunState, r: RunResult): Promise<void> {
     this.runs.delete(id)
     const intent = this.intents.get(id)
@@ -310,11 +354,17 @@ export class Scheduler {
       }
       if (intent === 'pause') this.store.update(id, { ...base, status: 'paused' })
       else if (intent === 'shutdown') this.store.update(id, { ...base, status: 'interrupted' })
+      else if (intent === 'wait') this.store.update(id, { ...base, status: 'queued' })
       else if (intent === 'cancel') {
         this.store.update(id, { ...base, status: 'cancelled' })
         await this.deps.removeJobFiles(job)
       } else if (r.exitCode === 0) await this.complete(job, st, base)
-      else this.fail(job, job.file ? classifyAria2Error(r) : classifyError(r.stderrTail), base)
+      else
+        this.fail(
+          job,
+          job.file ? classifyAria2Error(r) : classifyError(r.stderrTail, job.url),
+          base
+        )
     }
     this.tick()
   }
@@ -362,8 +412,14 @@ export class Scheduler {
       fileMissing: false,
       error: undefined
     })
+    // a file can finish between two progress lines (a small one never prints any)
+    if (job.file) {
+      const from = st.seen ?? st.prevDownloaded
+      if (stat.size > from) this.deps.downloaded?.(stat.size - from)
+    }
     await this.deps.removeJobFiles(job)
     this.notifyDone(done)
+    this.deps.ended?.()
   }
 
   /** A single video notifies on its own; a playlist once, when its last video is done (failed or not). */
@@ -394,5 +450,6 @@ export class Scheduler {
       return
     }
     this.notifyDone(this.store.update(job.id, { ...base, status: 'failed', error }))
+    this.deps.ended?.()
   }
 }

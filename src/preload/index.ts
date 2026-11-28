@@ -4,6 +4,7 @@ import {
   JOBS_EVENT,
   SETTINGS_EVENT,
   STATUS_EVENT,
+  VIDEO_EVENT,
   type Api,
   type InvokeName
 } from '@shared/ipc'
@@ -28,6 +29,12 @@ const api: Api = {
   addFile: invoke('addFile'),
   captureInfo: invoke('captureInfo'),
   captureDecide: invoke('captureDecide'),
+  getHistory: invoke('getHistory'),
+  removeHistory: invoke('removeHistory'),
+  revealHistory: invoke('revealHistory'),
+  setWhenDone: invoke('setWhenDone'),
+  takeVideoLink: invoke('takeVideoLink'),
+  onVideoLink: subscribe<void>(VIDEO_EVENT),
   browserStatus: invoke('browserStatus'),
   openExtensionFolder: invoke('openExtensionFolder'),
   jobAction: invoke('jobAction'),

@@ -1,5 +1,76 @@
 import { describe, expect, it } from 'vitest'
-import { mapPreview } from '../../../src/main/engine/preview'
+import { mapPreview, previewPageOrStream } from '../../../src/main/engine/preview'
+import { buildJobs } from '../../../src/main/engine/add-jobs'
+import { DEFAULT_OPTIONS, defaultSettings } from '@shared/presets'
+import type { Job, PreviewResult, VideoPage, VideoPreview } from '@shared/types'
+
+describe('a page sent from the browser', () => {
+  const PAGE = 'https://site.com/watch/1'
+  const page: VideoPage = {
+    headers: { referer: 'https://site.com/' },
+    title: 'Clip: 100% real',
+    streams: [
+      { url: 'https://cdn.net/ad.m3u8', headers: {} },
+      { url: 'https://cdn.net/master.m3u8', headers: { origin: 'https://site.com' } }
+    ]
+  }
+  const found = (url: string): PreviewResult => ({
+    ok: true,
+    preview: {
+      kind: 'video',
+      url,
+      key: 'generic:master',
+      title: 'master',
+      heights: [],
+      audioSizes: {},
+      subtitleLangs: []
+    }
+  })
+  const failed: PreviewResult = {
+    ok: false,
+    error: { kind: 'unknown', message: 'Unsupported URL', details: '' }
+  }
+  const run = (works: string[], cancelled = false): ReturnType<typeof previewPageOrStream> =>
+    previewPageOrStream(
+      PAGE,
+      page,
+      async (u) => (works.includes(u) ? found(u) : failed),
+      () => cancelled
+    )
+
+  it('keeps the page when yt-dlp can read it', async () => {
+    const r = await run([PAGE, page.streams[0].url])
+    expect(r.stream).toBeUndefined()
+    expect(r.result).toEqual(found(PAGE))
+  })
+  it('falls back to the first stream that works, under the page address and title', async () => {
+    const r = await run([page.streams[1].url])
+    expect(r.stream).toBe(page.streams[1])
+    expect(r.result).toMatchObject({
+      preview: { url: PAGE, key: `Stream:${PAGE}`, title: 'Clip: 100% real', fromStream: true }
+    })
+  })
+  it("reports the page's own error when nothing works, and stops once cancelled", async () => {
+    expect(await run([])).toEqual({ result: failed })
+    expect(await run([page.streams[0].url], true)).toEqual({ result: failed })
+  })
+  it('names the file after the page, and keeps two same-named pages apart', async () => {
+    const preview = (await run([page.streams[0].url])).result as { preview: VideoPreview }
+    const make = (p: VideoPreview, existing: Job[]): Job =>
+      buildJobs(
+        p,
+        { url: p.url, options: DEFAULT_OPTIONS },
+        defaultSettings('D:\\V'),
+        existing,
+        1,
+        () => 'abcdefgh-1234'
+      ).jobs[0]
+    const first = make(preview.preview, [])
+    expect(first.outputTemplate).toBe('Clip_ 100%% real.%(ext)s')
+    const other = make({ ...preview.preview, key: 'Stream:https://site.com/watch/2' }, [first])
+    expect(other.outputTemplate).toBe('Clip_ 100%% real [abcdefgh].%(ext)s')
+  })
+})
 
 // Trimmed from real `yt-dlp -J --flat-playlist` output (2026-11-14).
 const zoo = {

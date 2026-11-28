@@ -58,7 +58,20 @@ export interface BrowserCookie {
 export interface FileHeaders {
   cookies?: BrowserCookie[]
   referer?: string
+  origin?: string // only for video streams, which some sites check
   userAgent?: string
+}
+/** A video stream (.m3u8, .mpd, .mp4) the browser saw a player load, with how to ask for it. */
+export interface Stream {
+  url: string
+  headers: FileHeaders
+}
+/** What the browser's player button sent along with the page's address. */
+export interface VideoPage {
+  headers: FileHeaders
+  title?: string
+  /** tried in order when yt-dlp can't read the page itself */
+  streams: Stream[]
 }
 /** A plain file download (aria2c) instead of a yt-dlp video. */
 export interface FileInfo {
@@ -97,6 +110,8 @@ export interface Job {
   fileMissing?: boolean
   restartedFromZero?: boolean // resume couldn't continue the partial file
   file?: FileInfo // set for file downloads; yt-dlp and `options` aren't used for them
+  /** a video sent from the browser: what yt-dlp passes on to the site (cookies as for FileInfo) */
+  web?: Pick<FileInfo, 'referer' | 'userAgent' | 'hasCookies'> & { origin?: string }
   outputTemplate?: string // yt-dlp -o; set to include the video id when another video would get the same file name
   pid?: number
   createdAt: number // epoch ms
@@ -133,9 +148,37 @@ export interface Settings {
   fileDownloadDir: string // where file downloads go (default: Windows Downloads)
   fileConnections: number // aria2c connections per file, 1-16
   captureBrowserDownloads: boolean // the browser extension hands downloads to the app
+  scheduleEnabled: boolean // downloads run only between scheduleFrom and scheduleTo
+  scheduleFrom: string // "HH:MM"
+  scheduleTo: string // "HH:MM"; earlier than the start = past midnight
+  pauseOnMetered: boolean // wait while Windows says the connection is metered
   presets: Preset[]
   lastOptions?: DownloadOptions
 }
+/** A finished download as the history remembers it, whether or not it is still in the list. */
+export interface HistoryEntry {
+  id: string
+  key: string
+  url: string
+  title: string
+  filePath?: string
+  groupId?: string
+  finishedAt: number
+}
+/** Enough of a playlist to check it for new videos after it left the list. */
+export interface SavedPlaylist {
+  group: Group
+  outDir: string
+  options: DownloadOptions
+}
+export interface History {
+  entries: HistoryEntry[]
+  playlists: SavedPlaylist[]
+}
+/** why queued downloads are waiting: outside the schedule, or a metered connection */
+export type Hold = 'schedule' | 'metered'
+/** what to do with the PC once every download has finished (not saved: off again at next start) */
+export type PowerAction = 'none' | 'sleep' | 'shutdown'
 export interface HeightOption {
   height: number
   size?: number // ≈ video at this height + best audio
@@ -153,6 +196,8 @@ export interface VideoPreview {
   audioSizes: { m4a?: number; opus?: number }
   subtitleLangs: string[]
   downloadedAt?: number
+  /** found through a stream the browser saw: the title is the page's, and names the file */
+  fromStream?: boolean
 }
 export interface PlaylistEntry {
   key: string
@@ -197,7 +242,15 @@ export type JobAction =
 export type GroupAction = 'pause' | 'resume' | 'retry' | 'cancel' | 'remove'
 /** resumeInterrupted / keepInterrupted answer the after-a-crash banner */
 export type BulkAction =
-  'pauseAll' | 'resumeAll' | 'retryFailed' | 'resumeInterrupted' | 'keepInterrupted'
+  | 'pauseAll'
+  | 'resumeAll'
+  | 'retryFailed'
+  | 'resumeInterrupted'
+  | 'keepInterrupted'
+  /** takes finished downloads off the list; their files stay */
+  | 'clearCompleted'
+  /** cancels and removes the chosen downloads; their files go to the Recycle Bin */
+  | 'deleteSelected'
 export interface ToolVersions {
   ytdlp?: string
   ffmpeg?: string
@@ -207,6 +260,10 @@ export interface StatusInfo {
   online: boolean
   tools: ToolVersions
   interruptedOnStartup: number
+  hold?: Hold
+  whenDone?: PowerAction
+  /** bytes downloaded */
+  usage?: { today: number; month: number }
 }
 export interface AppState {
   jobs: Job[]

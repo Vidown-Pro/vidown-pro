@@ -1,14 +1,56 @@
 // English UI strings. Keys ending in _one/_other are plurals (i18next picks by {{count}}).
 export const en = {
   app: { name: 'VIDown Pro', loading: 'Loading' },
-  nav: { main: 'Main', downloads: 'Downloads', settings: 'Settings' },
+  nav: { history: 'History', main: 'Main', downloads: 'Downloads', settings: 'Settings' },
   status: {
+    today: 'Today: {{size}}',
     online: 'Online',
     offline: 'Offline — downloads wait for the connection',
-    counts: '{{active}} active · {{queued}} queued',
+    counts: '{{active}} active · {{queued}} queued'
+  },
+  actions: {
+    whenDone: 'When downloads finish',
+    when_none: 'Do nothing',
+    when_sleep: 'Sleep',
+    when_shutdown: 'Shut down',
+    armed_sleep: 'Sleep when done',
+    armed_shutdown: 'Shut down when done',
+    label: 'Download actions',
+    selectAll: 'Select all',
+    selected: '{{n}} selected',
+    select: 'Select {{title}}',
     pauseAll: 'Pause all',
     resumeAll: 'Resume all',
+    pause: 'Pause',
+    resume: 'Resume',
+    retryFailed: 'Retry failed',
+    clearCompleted: 'Clear completed',
+    clearCompletedHint:
+      'Removes finished downloads from this list. Your downloaded files are not deleted.',
+    delete: 'Delete',
+    deleteHint: 'Select downloads to delete them',
+    deleteTitle: 'Delete the selected downloads?',
+    deleteCount: 'Selected downloads: {{n}}. They leave the list.',
+    deleteFiles: 'Downloaded files moved to the Recycle Bin: {{n}}',
+    deleteUnfinished: 'Unfinished downloads cancelled, their partial files erased for good: {{n}}',
+    deleteKept: 'Files that were already there before a download stay on disk.',
+    cancel: 'Cancel',
     mini: 'Mini window'
+  },
+  history: {
+    title: 'History',
+    search: 'Search history',
+    clear: 'Clear history',
+    clearTitle: 'Clear the whole history?',
+    clearBody:
+      'The app forgets what it downloaded, so videos are no longer marked “Downloaded”. Your files stay.',
+    empty: 'Nothing downloaded yet',
+    emptyHint: 'Finished downloads are remembered here, even after you clear the list.',
+    playlists: 'Playlists',
+    downloads: 'Downloads: {{n}}',
+    again: 'Download again',
+    remove: 'Remove from history',
+    showing: 'Showing the latest {{shown}} of {{n}}. Search to find older ones.'
   },
   url: {
     label: 'Video, playlist or file link',
@@ -47,11 +89,14 @@ export const en = {
     paused: 'Paused',
     completed: 'Completed',
     failed: 'Failed',
-    retryFailed: 'Retry all failed',
     search: 'Search downloads',
     searchPlaceholder: 'Search title or channel'
   },
   banner: {
+    waitSchedule: 'Downloads wait until {{time}}, the start of your download hours.',
+    waitMetered: 'Downloads wait: Windows says this connection is metered.',
+    scheduleOff: 'Turn off schedule',
+    meteredOff: 'Download anyway',
     interrupted_one: '{{count}} download was interrupted last time. Partial files were kept.',
     interrupted_other: '{{count}} downloads were interrupted last time. Partial files were kept.',
     resumeAll: 'Resume all',
@@ -81,10 +126,17 @@ export const en = {
     Finishing: 'Finishing'
   },
   job: {
-    connecting: 'Connecting to YouTube…',
-    connectingFile: 'Connecting…',
+    willRetry: '{{error}} Retrying automatically.',
+    savedOther: 'Saved as {{name}} (this video can’t be saved as {{wanted}})',
+    cancelTitle: 'Cancel this download?',
+    cancelBody: 'The part of “{{title}}” already downloaded is erased.',
+    cancelYes: 'Cancel download',
+    keep: 'Keep it',
+    replaceYes: 'Replace',
+    connecting: 'Connecting…',
     connectingWith: '{{bytes}} · Connecting…',
     waitingSlot: 'Waiting for a free slot',
+    waitingHeld: 'Waiting to be allowed to download',
     downloaded: '{{bytes}} downloaded',
     notStarted: 'Not started yet',
     canResume: 'Can resume from {{size}}',
@@ -116,6 +168,8 @@ export const en = {
     noDetails: 'No extra details.'
   },
   group: {
+    cancelTitle: 'Cancel the rest of this playlist?',
+    cancelBody: 'Partly downloaded videos in “{{title}}” are erased. Finished videos stay.',
     checking: 'Checking the playlist for new videos…',
     added_one: 'Added {{count}} new video',
     added_other: 'Added {{count}} new videos',
@@ -141,7 +195,7 @@ export const en = {
     newDownload: 'New download',
     newPlaylist: 'New playlist download',
     loading: 'Loading video info',
-    loadingHint: 'Getting info from YouTube — big playlists can take a little while.',
+    loadingHint: 'Getting video info — big playlists can take a little while.',
     couldNotLoad: "Couldn't load this link",
     tryAgain: 'Try again',
     download: 'Download',
@@ -208,6 +262,20 @@ export const en = {
   },
   label: { best: 'Best', original: 'original', kbps: '{{n}} kbps', left: '{{time}} left' },
   settings: {
+    scheduleSection: 'Schedule & data',
+    schedule: 'Download only at set hours',
+    scheduleHint: 'Outside these hours downloads wait in the queue.',
+    hours: 'Download hours',
+    hoursHint: 'From and to, on this PC’s clock. An earlier end time runs past midnight.',
+    scheduleFrom: 'From',
+    scheduleTo: 'To',
+    metered: 'Wait on metered connections',
+    meteredHint:
+      'For mobile data. Mark your phone hotspot as “Metered connection” in Windows network settings.',
+    usage: 'Data used by downloads',
+    usageHint: 'Previews and browsing are not counted.',
+    usageToday: 'Today: {{size}}',
+    usageMonth: 'This month: {{size}}',
     title: 'Settings',
     downloads: 'Downloads',
     folder: 'Download folder',
@@ -312,9 +380,9 @@ export const en = {
     queued: '{{count}} queued'
   },
   errors: {
-    network: 'Network problem — retrying automatically.',
+    network: 'Network problem.',
     unavailable: 'This video is unavailable (private, removed, or restricted).',
-    outdated: 'YouTube may have changed — update yt-dlp in Settings.',
+    outdated: 'The site may have changed — update yt-dlp in Settings.',
     botcheck:
       "YouTube wants to confirm you're not a bot. Wait a while, or lower simultaneous downloads in Settings.",
     disk: 'Not enough disk space.',

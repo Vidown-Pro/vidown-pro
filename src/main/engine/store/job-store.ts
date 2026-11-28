@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { BUILT_IN_PRESETS, defaultSettings } from '@shared/presets'
 import type { Group, Job, JobsPatch, Settings } from '@shared/types'
 import { isFolder } from '../../validate'
+import { HistoryStore } from './history'
 import { readJson, writeJsonAtomic } from './json-file'
 
 interface JobsFile {
@@ -28,7 +29,8 @@ export class JobStore {
 
   private constructor(
     private dir: string,
-    private s: Settings
+    private s: Settings,
+    readonly history: HistoryStore
   ) {}
 
   static async load(
@@ -44,13 +46,19 @@ export class JobStore {
     for (const k of ['downloadDir', 'fileDownloadDir'] as const)
       if (saved[k] !== undefined && !isFolder(saved[k])) delete saved[k]
     const custom = (saved.presets ?? []).filter((p) => !p.builtIn)
-    const store = new JobStore(dataDir, {
-      ...defaultSettings(defaultDownloadDir, defaultFileDir),
-      ...saved,
-      presets: [...BUILT_IN_PRESETS, ...custom]
-    })
+    const store = new JobStore(
+      dataDir,
+      {
+        ...defaultSettings(defaultDownloadDir, defaultFileDir),
+        ...saved,
+        presets: [...BUILT_IN_PRESETS, ...custom]
+      },
+      await HistoryStore.load(dataDir)
+    )
     for (const j of data.jobs ?? []) store.jobMap.set(j.id, j)
     for (const g of data.groups ?? []) store.groupMap.set(g.id, g)
+    // downloads finished before there was a history
+    if (store.history.fresh) store.remember(store.jobs().filter((j) => j.status === 'completed'))
     return store
   }
 
@@ -76,6 +84,7 @@ export class JobStore {
       this.jobMap.set(j.id, j)
       this.changed.add(j.id)
     }
+    this.remember(jobs.filter((j) => j.status === 'completed'))
     this.saveNow()
     this.scheduleEmit()
   }
@@ -85,6 +94,7 @@ export class JobStore {
     if (!j) throw new Error(`Unknown job ${id}`)
     const next = { ...j, ...patch }
     this.jobMap.set(id, next)
+    if (next.status === 'completed' && j.status !== 'completed') this.remember([next])
     this.changed.add(id)
     if (save === 'now') this.saveNow()
     else this.saveSoon()
@@ -115,16 +125,16 @@ export class JobStore {
     return this.s
   }
 
-  findCompleted(key: string): Job | undefined {
-    let best: Job | undefined
-    for (const j of this.jobMap.values())
-      if (
-        j.key === key &&
-        j.status === 'completed' &&
-        (!best || (j.finishedAt ?? 0) > (best.finishedAt ?? 0))
-      )
-        best = j
+  /** When this video was last downloaded, even if it has since left the list. */
+  downloadedAt(key: string): number | undefined {
+    let best: number | undefined
+    for (const e of this.history.all().entries)
+      if (e.key === key && (best === undefined || e.finishedAt > best)) best = e.finishedAt
     return best
+  }
+
+  private remember(jobs: Job[]): void {
+    this.history.record(jobs, (id) => this.groupMap.get(id))
   }
 
   onChange(cb: (p: JobsPatch) => void): () => void {
@@ -137,7 +147,7 @@ export class JobStore {
     clearTimeout(this.saveTimer)
     this.saveTimer = undefined
     clearImmediate(this.saveQueued)
-    await Promise.all([this.writeJobs(), this.settingsWrite])
+    await Promise.all([this.writeJobs(), this.settingsWrite, this.history.flush()])
   }
 
   /** Coalesces every change made in the same tick (e.g. "Pause all" on 1,000 jobs) into one write. */

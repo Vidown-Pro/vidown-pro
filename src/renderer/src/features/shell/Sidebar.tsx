@@ -1,12 +1,13 @@
-import { Download, Settings } from 'lucide-react'
+import { Download, History, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import logo from '@/assets/logo.png'
 import { cn } from '@/lib/utils'
 
-export type Page = 'downloads' | 'settings'
+export type Page = 'downloads' | 'history' | 'settings'
 
-const ITEMS: { page: Page; label: 'nav.downloads' | 'nav.settings'; icon: typeof Download }[] = [
+const ITEMS: { page: Page; label: `nav.${Page}`; icon: typeof Download }[] = [
   { page: 'downloads', label: 'nav.downloads', icon: Download },
+  { page: 'history', label: 'nav.history', icon: History },
   { page: 'settings', label: 'nav.settings', icon: Settings }
 ]
 

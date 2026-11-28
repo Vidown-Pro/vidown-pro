@@ -29,6 +29,7 @@ beforeAll(async () => {
     defaultDownloadDir: join(dir, 'Videos'),
     defaultFileDir: join(dir, 'Downloads'),
     isOnline: () => true,
+    trash: async () => {},
     notify: () => {},
     log: () => {}
   })
@@ -38,7 +39,8 @@ afterAll(async () => {
   await engine?.shutdown()
   for (const s of open) s.destroy()
   server?.close()
-  if (dir) await rm(dir, { recursive: true, force: true })
+  // the engine's start-up "yt-dlp --version" may still hold the exe for a moment
+  if (dir) await rm(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
 })
 
 async function until(ok: () => boolean, ms: number): Promise<boolean> {

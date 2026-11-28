@@ -16,7 +16,10 @@ import { presetName } from '@/i18n'
 import { useBrowserSeen } from '@/lib/browser'
 import { BrowserSetupButtons } from './BrowserSetup'
 import { saveSettings } from '@/lib/store'
-import { cn, errorMessage } from '@/lib/utils'
+import { errorMessage } from '@/lib/utils'
+import { formatBytes, ltr } from '@/lib/format'
+import { Segmented } from '@/components/Segmented'
+import { Input } from '@/components/ui/input'
 
 function save(patch: Partial<Settings>): void {
   saveSettings(patch).catch((e) => toast.error(errorMessage(e)))
@@ -56,40 +59,6 @@ function Section({
       </h2>
       <div className="divide-y rounded-lg border bg-card px-4">{children}</div>
     </section>
-  )
-}
-
-function Segmented<T extends string | number>({
-  value,
-  items,
-  onChange,
-  label
-}: {
-  value: T
-  items: { value: T; label: string }[]
-  onChange: (v: T) => void
-  label: string
-}): React.JSX.Element {
-  return (
-    <div role="radiogroup" aria-label={label} className="flex gap-1 rounded-lg bg-muted p-1">
-      {items.map((i) => (
-        <button
-          key={String(i.value)}
-          type="button"
-          role="radio"
-          aria-checked={value === i.value}
-          onClick={() => onChange(i.value)}
-          className={cn(
-            'h-7 min-w-9 rounded-md px-2.5 text-[12px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-            value === i.value
-              ? 'bg-background shadow-sm'
-              : 'text-muted-foreground hover:text-foreground'
-          )}
-        >
-          {i.label}
-        </button>
-      ))}
-    </div>
   )
 }
 
@@ -232,6 +201,46 @@ export function SettingsPage({ state }: { state: AppState }): React.JSX.Element 
               onChange={(fileConnections) => save({ fileConnections })}
               items={[1, 2, 4, 8, 16].map((n) => ({ value: n, label: String(n) }))}
             />
+          </Row>
+        </Section>
+
+        <Section title={t('settings.scheduleSection')}>
+          <Row title={t('settings.schedule')} hint={t('settings.scheduleHint')}>
+            <Switch
+              checked={s.scheduleEnabled}
+              onCheckedChange={(scheduleEnabled) => save({ scheduleEnabled })}
+              aria-label={t('settings.schedule')}
+            />
+          </Row>
+          <Row title={t('settings.hours')} hint={t('settings.hoursHint')}>
+            <div className="flex items-center gap-2" dir="ltr">
+              {(['scheduleFrom', 'scheduleTo'] as const).map((key) => (
+                <Input
+                  key={key}
+                  type="time"
+                  className="h-8 w-28"
+                  aria-label={t(`settings.${key}`)}
+                  disabled={!s.scheduleEnabled}
+                  value={s[key]}
+                  // an incomplete time reads as empty: keep the last whole one
+                  onChange={(e) => e.target.value && save({ [key]: e.target.value })}
+                />
+              ))}
+            </div>
+          </Row>
+          <Row title={t('settings.metered')} hint={t('settings.meteredHint')}>
+            <Switch
+              checked={s.pauseOnMetered}
+              onCheckedChange={(pauseOnMetered) => save({ pauseOnMetered })}
+              aria-label={t('settings.metered')}
+            />
+          </Row>
+          <Row title={t('settings.usage')} hint={t('settings.usageHint')}>
+            <p className="text-end text-[12px] text-muted-foreground tabular-nums">
+              {t('settings.usageToday', { size: ltr(formatBytes(state.status.usage?.today ?? 0)) })}
+              <br />
+              {t('settings.usageMonth', { size: ltr(formatBytes(state.status.usage?.month ?? 0)) })}
+            </p>
           </Row>
         </Section>
 

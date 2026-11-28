@@ -31,9 +31,18 @@ describe('classifyError', () => {
   it('suggests an update when YouTube changed', () => {
     const e = classifyError(['ERROR: unable to download video data: HTTP Error 403: Forbidden'])
     expect(e.kind).toBe('outdated')
-    expect(e.message).toBe('YouTube may have changed — update yt-dlp in Settings.')
+    expect(e.message).toBe('The site may have changed — update yt-dlp in Settings.')
     expect(kind('ERROR: [youtube] x: nsig extraction failed: Some formats may be missing')).toBe(
       'outdated'
+    )
+  })
+
+  it('calls a refused link on another site expired, not a YouTube change', () => {
+    const line = ['ERROR: unable to download video data: HTTP Error 403: Forbidden']
+    expect(classifyError(line, 'https://cdn.example.com/v.mp4').kind).toBe('expired')
+    expect(classifyError(line, 'https://www.youtube.com/watch?v=x').kind).toBe('outdated')
+    expect(classifyError(['ERROR: HTTP Error 503: x'], 'https://cdn.example.com/v.mp4').kind).toBe(
+      'network'
     )
   })
 
@@ -42,7 +51,7 @@ describe('classifyError', () => {
       'ERROR: Unable to download webpage: <urlopen error [Errno 11001] getaddrinfo failed>'
     ])
     expect(e.kind).toBe('network')
-    expect(e.message).toBe('Network problem — retrying automatically.')
+    expect(e.message).toBe('Network problem.')
     expect(kind('ERROR: [download] Got error: The read operation timed out')).toBe('network')
     expect(
       kind(

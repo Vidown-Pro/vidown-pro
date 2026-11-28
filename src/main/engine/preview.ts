@@ -1,5 +1,13 @@
-import type { HeightOption, PlaylistEntry, Preview, PreviewResult } from '@shared/types'
-import { buildPreviewArgs, type ToolPaths } from './ytdlp/args'
+import type {
+  FileHeaders,
+  HeightOption,
+  PlaylistEntry,
+  Preview,
+  PreviewResult,
+  Stream,
+  VideoPage
+} from '@shared/types'
+import { buildPreviewArgs, type ToolPaths, type WebArgs } from './ytdlp/args'
 import { classifyError } from './ytdlp/errors'
 import { runYtDlp } from './ytdlp/process'
 
@@ -103,15 +111,39 @@ export function mapPreview(json: any, url: string): Preview {
   }
 }
 
+/**
+ * The page's own address first. If yt-dlp can't read it, the streams the browser saw it load, in order;
+ * the one that works is shown under the page's address and title. If none does, the page's error stands.
+ */
+export async function previewPageOrStream(
+  url: string,
+  page: VideoPage | undefined,
+  look: (target: string, headers?: FileHeaders) => Promise<PreviewResult>,
+  cancelled: () => boolean
+): Promise<{ result: PreviewResult; stream?: Stream }> {
+  const first = await look(url, page?.headers)
+  if (first.ok) return { result: first }
+  for (const stream of page?.streams ?? []) {
+    if (cancelled()) break
+    const r = await look(stream.url, stream.headers)
+    if (!r.ok || r.preview.kind !== 'video') continue
+    const title = page!.title ?? r.preview.title
+    const preview = { ...r.preview, url, key: `Stream:${url}`, title, fromStream: true }
+    return { result: { ok: true, preview }, stream }
+  }
+  return { result: first }
+}
+
 /** `signal`: aborting it stops the yt-dlp lookup (e.g. the preview was closed), so it doesn't keep reading from the site. */
 export async function fetchPreview(
   tools: ToolPaths,
   url: string,
   choice?: 'video' | 'playlist',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  web?: WebArgs
 ): Promise<PreviewResult> {
   const out: string[] = []
-  const run = runYtDlp(tools.ytdlp, buildPreviewArgs(url, tools, choice), (line, stream) => {
+  const run = runYtDlp(tools.ytdlp, buildPreviewArgs(url, tools, choice, web), (line, stream) => {
     if (stream === 'out') out.push(line)
   })
   const stop = (): void => void run.kill()
@@ -121,7 +153,7 @@ export async function fetchPreview(
   signal?.removeEventListener('abort', stop)
   if (signal?.aborted)
     return { ok: false, error: { kind: 'unknown', message: 'Cancelled.', details: '' } }
-  if (r.exitCode !== 0) return { ok: false, error: classifyError(r.stderrTail) }
+  if (r.exitCode !== 0) return { ok: false, error: classifyError(r.stderrTail, url) }
   try {
     return { ok: true, preview: mapPreview(JSON.parse(out.join('\n')), url) }
   } catch {

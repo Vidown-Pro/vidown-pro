@@ -5,7 +5,22 @@ export interface ToolPaths {
   binDir: string // holds ffmpeg.exe / ffprobe.exe
   deno: string
 }
+/** What the browser knew about a page it sent: some sites answer only with these. */
+export interface WebArgs {
+  referer?: string
+  origin?: string
+  userAgent?: string
+  cookieFile?: string // Netscape format; yt-dlp also writes the site's new cookies back to it
+}
+const webArgs = (w?: WebArgs): string[] => [
+  ...(w?.referer ? ['--add-headers', `Referer:${w.referer}`] : []),
+  ...(w?.origin ? ['--add-headers', `Origin:${w.origin}`] : []),
+  ...(w?.userAgent ? ['--add-headers', `User-Agent:${w.userAgent}`] : []),
+  ...(w?.cookieFile ? ['--cookies', w.cookieFile] : [])
+]
+
 export interface DownloadCtx {
+  web?: WebArgs
   tools: ToolPaths
   outDir: string
   tempDir: string
@@ -16,7 +31,15 @@ export interface DownloadCtx {
 }
 
 const WEBM = 'bv*[ext=webm]+ba[ext=webm]/b[ext=webm]'
-const AUDIO_FORMAT = { m4a: 'ba[ext=m4a]/ba', opus: 'ba[acodec=opus]/ba', mp3: 'ba' } as const
+// the last choice, "b", is a file with picture and sound: many sites have no sound-only one
+const AUDIO_FORMAT = {
+  m4a: 'ba[ext=m4a]/ba/b',
+  opus: 'ba[acodec=opus]/ba/b',
+  mp3: 'ba/b'
+} as const
+// --merge-output-format only covers separate picture and sound; these repackage a single file.
+// WebM can't always go into MP4 (VP8), so it becomes MKV. Nothing goes into WebM without re-encoding.
+const REMUX = { mkv: 'mkv', mp4: 'mkv>mp4/mov>mp4/flv>mp4/ts>mp4/m4v>mp4/webm>mkv', webm: '' }
 
 function formatArgs(o: DownloadOptions, formatId?: string): string[] {
   const args: string[] = []
@@ -32,6 +55,7 @@ function formatArgs(o: DownloadOptions, formatId?: string): string[] {
     // verified 2026-11-14: gives H.264+AAC up to 1080p, VP9 above (YouTube has no H.264 there)
     args.push('-S', o.container === 'mp4' ? `${res},vcodec:h264,acodec:aac` : res)
     args.push('--merge-output-format', o.container)
+    if (REMUX[o.container]) args.push('--remux-video', REMUX[o.container])
     if (o.container !== 'webm') args.push('--embed-thumbnail') // WebM has no cover-art slot
     const s = o.subtitles
     if (s.enabled) {
@@ -96,6 +120,7 @@ export function buildDownloadArgs(url: string, o: DownloadOptions, ctx: Download
     ...formatArgs(o, ctx.formatId),
     ...(ctx.forceOverwrite ? ['--force-overwrites'] : []),
     ...(ctx.rateLimit ? ['--limit-rate', ctx.rateLimit] : []),
+    ...webArgs(ctx.web),
     '--',
     url
   ]
@@ -112,7 +137,8 @@ export function perDownloadRate(totalKBps: number, maxConcurrent: number): strin
 export function buildPreviewArgs(
   url: string,
   tools: ToolPaths,
-  choice?: 'video' | 'playlist'
+  choice?: 'video' | 'playlist',
+  web?: WebArgs
 ): string[] {
   return [
     '-J',
@@ -126,6 +152,7 @@ export function buildPreviewArgs(
     '--encoding',
     'utf-8',
     ...(choice === 'video' ? ['--no-playlist'] : choice === 'playlist' ? ['--yes-playlist'] : []),
+    ...webArgs(web),
     '--',
     url
   ]

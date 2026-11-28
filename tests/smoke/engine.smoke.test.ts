@@ -22,6 +22,7 @@ describe('engine smoke', () => {
       defaultDownloadDir: join(dir, 'Videos'),
       defaultFileDir: join(dir, 'Downloads'),
       isOnline: () => true,
+      trash: async () => {},
       notify: (kind) => notes.push(kind),
       log: () => {}
     })

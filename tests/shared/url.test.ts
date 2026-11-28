@@ -17,13 +17,33 @@ describe('withExtension', () => {
   })
 
   it('does the same for media behind an unknown ending', () => {
-    expect(withExtension('photo.php', 'image/webp')).toBe('photo.php.webp')
     expect(withExtension('photo-1523.456', 'image/jpeg')).toBe('photo-1523.456.jpg')
+  })
+
+  it("replaces a server script's ending, and the wrong picture type's", () => {
+    expect(withExtension('photo.php', 'image/webp')).toBe('photo.webp')
+    expect(withExtension('download.php', 'application/zip')).toBe('download.zip')
+    expect(withExtension('cat.png', 'image/jpeg')).toBe('cat.jpg')
+  })
+
+  it('knows the other names servers give the common types', () => {
+    for (const [mime, ext] of [
+      ['image/jpg', 'jpg'],
+      ['video/x-msvideo', 'avi'],
+      ['video/3gpp', '3gp'],
+      ['video/mp2t', 'ts'],
+      ['audio/x-m4a', 'm4a'],
+      ['audio/webm', 'weba'],
+      ['application/x-zip-compressed', 'zip'],
+      ['application/x-rar-compressed', 'rar']
+    ])
+      expect(withExtension('file', mime)).toBe(`file.${ext}`)
   })
 
   it('leaves good names and unknown types alone', () => {
     expect(withExtension('cat.jpeg', 'image/jpeg')).toBe('cat.jpeg')
-    expect(withExtension('cat.png', 'image/jpeg')).toBe('cat.png')
+    expect(withExtension('drawing.psd', 'image/png')).toBe('drawing.psd')
+    expect(withExtension('script.php', 'application/octet-stream')).toBe('script.php')
     expect(withExtension('setup.log', 'text/plain')).toBe('setup.log')
     expect(withExtension('data', 'application/octet-stream')).toBe('data')
     expect(withExtension('data', undefined)).toBe('data')

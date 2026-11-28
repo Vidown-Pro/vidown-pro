@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { buildAria2Args } from '../../../../src/main/engine/aria2/args'
 import { cookieHeader, cookiesToNetscape } from '../../../../src/main/engine/aria2/cookies'
-import { classifyAria2Error, EXPIRED } from '../../../../src/main/engine/aria2/errors'
+import { classifyAria2Error } from '../../../../src/main/engine/aria2/errors'
+import { EXPIRED } from '../../../../src/main/engine/ytdlp/errors'
 import { claimPath, moveIntoPlace, safeFileName } from '../../../../src/main/engine/aria2/files'
 import { parseAria2Line } from '../../../../src/main/engine/aria2/output'
 import { nameFromDisposition, nameFromUrl } from '../../../../src/main/engine/aria2/probe'
@@ -220,6 +221,11 @@ describe('file names', () => {
     ).toBe('ملف.pdf')
     expect(nameFromDisposition('attachment; filename=plain.zip')).toBe('plain.zip')
     expect(nameFromDisposition('inline')).toBeUndefined()
+    // raw UTF-8 bytes in the header, as fetch hands them over (one character per byte)
+    const raw = Buffer.from('attachment; filename="ملف.pdf"', 'utf8').toString('latin1')
+    expect(nameFromDisposition(raw)).toBe('ملف.pdf')
+    // a name that really is one byte per letter stays as it is
+    expect(nameFromDisposition('attachment; filename="café.txt"')).toBe('café.txt')
     expect(nameFromUrl('https://x.com/dl/My%20App.exe?token=1')).toBe('My App.exe')
     expect(nameFromUrl('https://x.com/')).toBe('x.com')
   })

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseMessage, startCapture, type Capture } from '../../src/main/capture'
 import { EXTENSION_ID, hostBat, hostManifest } from '../../src/main/capture/register'
 import type { Engine } from '../../src/main/engine'
-import type { FileHeaders, FileProbe } from '../../src/shared/types'
+import type { FileHeaders, FileProbe, VideoPage } from '../../src/shared/types'
 
 const cookie = {
   name: 'login',
@@ -82,6 +82,99 @@ describe('parseMessage', () => {
     ).toMatchObject({ headers: {} })
   })
 
+  it('accepts a video page with the browser headers', () => {
+    const video = (url: string): string =>
+      JSON.stringify({
+        type: 'video',
+        url,
+        cookies: [cookie],
+        referrer: 'https://blog.com/',
+        userAgent: 'UA'
+      })
+    expect(parseMessage(video('https://x.com/watch/1'))).toEqual({
+      type: 'video',
+      url: 'https://x.com/watch/1',
+      page: {
+        headers: {
+          cookies: [{ ...cookie, expires: 1900000000 }],
+          referer: 'https://blog.com/',
+          userAgent: 'UA'
+        },
+        streams: []
+      }
+    })
+    expect(parseMessage('{"type":"video","url":"file:///C:/x"}')).toBeNull()
+  })
+
+  it("asks for each stream the way the player's site would, and drops unusable ones", () => {
+    const m = parseMessage(
+      JSON.stringify({
+        type: 'video',
+        url: 'https://x.com/watch/1',
+        title: 'A clip',
+        userAgent: 'UA',
+        streams: [
+          { url: 'https://cdn.net/a.m3u8', origin: 'https://player.com', cookies: [cookie] },
+          { url: 'https://x.com/b.mp4', origin: 'https://x.com' },
+          { url: 'blob:https://x.com/1' },
+          null,
+          { url: 'https://cdn.net/c.mpd', origin: 'null' }
+        ]
+      })
+    )
+    expect(m).toMatchObject({ page: { title: 'A clip' } })
+    expect((m as { page: VideoPage }).page.streams).toEqual([
+      {
+        url: 'https://cdn.net/a.m3u8',
+        headers: {
+          cookies: [{ ...cookie, expires: 1900000000 }],
+          referer: 'https://player.com/',
+          origin: 'https://player.com',
+          userAgent: 'UA'
+        }
+      },
+      {
+        url: 'https://x.com/b.mp4',
+        headers: { referer: 'https://x.com/watch/1', userAgent: 'UA' }
+      },
+      {
+        url: 'https://cdn.net/c.mpd',
+        headers: { referer: 'https://x.com/watch/1', userAgent: 'UA' }
+      }
+    ])
+  })
+
+  it("never passes a YouTube login on, whatever form the site's address takes", () => {
+    for (const url of [
+      'https://www.youtube.com/watch?v=a',
+      'https://youtube.com/shorts/a',
+      'https://gaming.youtube.com/watch?v=a',
+      'https://youtu.be/a',
+      'https://www.youtube-nocookie.com/embed/a'
+    ])
+      expect(
+        parseMessage(
+          JSON.stringify({
+            type: 'video',
+            url,
+            cookies: [cookie],
+            referrer: 'https://blog.com/',
+            userAgent: 'UA'
+          })
+        )
+      ).toEqual({
+        type: 'video',
+        url,
+        page: { headers: { referer: 'https://blog.com/' }, streams: [] }
+      })
+    // a look-alike address is not YouTube
+    expect(
+      parseMessage(
+        JSON.stringify({ type: 'video', url: 'https://notyoutube.com/a', cookies: [cookie] })
+      )
+    ).toMatchObject({ page: { headers: { cookies: [{ name: 'login' }] } } })
+  })
+
   it('rejects anything else', () => {
     expect(parseMessage('not json')).toBeNull()
     expect(parseMessage('null')).toBeNull()
@@ -133,15 +226,22 @@ describe('capture over the pipe', () => {
   async function start(capturing = true): Promise<{
     send(o: object | string): void
     next(): Promise<Record<string, unknown>>
-    engine: { probeFile: ReturnType<typeof vi.fn>; addFile: ReturnType<typeof vi.fn> }
+    engine: {
+      probeFile: ReturnType<typeof vi.fn>
+      addFile: ReturnType<typeof vi.fn>
+      rememberPage: ReturnType<typeof vi.fn>
+    }
     popups: string[]
+    showVideo: ReturnType<typeof vi.fn>
   }> {
     dir = await mkdtemp(join(tmpdir(), 'ytd-cap-'))
     const engine = {
       settings: () => ({ captureBrowserDownloads: capturing, fileDownloadDir: 'D:\\Files' }),
       probeFile: vi.fn(async () => probe),
-      addFile: vi.fn(async () => ({ added: 1, duplicates: 0 }))
+      addFile: vi.fn(async () => ({ added: 1, duplicates: 0 })),
+      rememberPage: vi.fn()
     }
+    const showVideo = vi.fn()
     const popups: string[] = []
     const pipe = `\\\\.\\pipe\\vidownpro-test-${Math.random().toString(36).slice(2)}`
     capture = await startCapture({
@@ -150,6 +250,7 @@ describe('capture over the pipe', () => {
       pipe,
       openPopup: (id) => popups.push(id),
       closePopup: () => {},
+      showVideo,
       log: () => {}
     })
     await new Promise((r) => setTimeout(r, 50)) // let the pipe start listening
@@ -167,7 +268,8 @@ describe('capture over the pipe', () => {
       send: (o) => void s.write((typeof o === 'string' ? o : JSON.stringify(o)) + '\n'),
       next: () => new Promise((r) => (lines.length ? r(lines.shift()!) : waiting.push(r))),
       engine,
-      popups
+      popups,
+      showVideo
     }
   }
   const download = (id: string): object => ({
@@ -259,6 +361,27 @@ describe('capture over the pipe', () => {
     expect(await capture!.info(t.popups[0])).not.toBeNull()
     await capture!.decide(t.popups[0], { action: 'browser' })
     expect(await t.next()).toEqual({ type: 'decision', id: 'd6', action: 'browser' })
+  })
+
+  it("shows the browser's file name in the popup, without any folder it came with", async () => {
+    const t = await start()
+    t.send({ ...download('d8'), filename: 'C:\\Users\\x\\Downloads\\عطلة.jpg' })
+    await vi.waitFor(() => expect(t.popups).toHaveLength(1))
+    expect((await capture!.info(t.popups[0]))!.probe.name).toBe('عطلة.jpg')
+  })
+
+  it('a video from the player button shows the app, even with catching switched off', async () => {
+    const t = await start(false)
+    t.send({ type: 'video', url: 'https://x.com/watch/1', referrer: 'https://blog.com/' })
+    expect(await t.next()).toEqual({ type: 'video-ack' })
+    expect(t.engine.rememberPage).toHaveBeenCalledWith('https://x.com/watch/1', {
+      headers: { referer: 'https://blog.com/' },
+      streams: []
+    })
+    expect(t.showVideo).toHaveBeenCalledOnce()
+    expect(t.popups).toHaveLength(0)
+    expect(capture!.takeVideo()).toBe('https://x.com/watch/1')
+    expect(capture!.takeVideo()).toBeNull() // given once
   })
 
   it('quitting the app hands every open download back to the browser', async () => {

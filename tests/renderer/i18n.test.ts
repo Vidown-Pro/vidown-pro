@@ -49,9 +49,7 @@ describe('dictionaries', () => {
 
 describe('translated helpers', () => {
   it('error messages follow the language by kind; unknown keeps the engine text', async () => {
-    expect(jobErrorText({ kind: 'network', message: 'x', details: '' })).toBe(
-      'Network problem — retrying automatically.'
-    )
+    expect(jobErrorText({ kind: 'network', message: 'x', details: '' })).toBe('Network problem.')
     await i18n.changeLanguage('ar')
     expect(jobErrorText({ kind: 'unavailable', message: 'x', details: '' })).toBe(
       'هذا الفيديو غير متاح (خاص أو محذوف أو مقيّد).'

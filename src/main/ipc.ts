@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import {
   invokeChannel,
@@ -7,7 +8,7 @@ import {
   type InvokeName,
   type WindowAction
 } from '@shared/ipc'
-import type { BulkAction, GroupAction, JobAction } from '@shared/types'
+import type { BulkAction, GroupAction, JobAction, PowerAction } from '@shared/types'
 import { isHttpUrl } from '@shared/url'
 import type { Capture } from './capture'
 import type { Engine } from './engine'
@@ -32,7 +33,9 @@ const BULK_ACTIONS: BulkAction[] = [
   'resumeAll',
   'retryFailed',
   'resumeInterrupted',
-  'keepInterrupted'
+  'keepInterrupted',
+  'clearCompleted',
+  'deleteSelected'
 ]
 const WINDOW_ACTIONS: WindowAction[] = ['toggleMini', 'closeMini', 'showMain']
 
@@ -125,6 +128,31 @@ export function registerIpc(
     if (x!.action === 'download') broadcast(SETTINGS_EVENT, engine.settings()) // the folder is remembered
   })
 
+  handle('takeVideoLink', () => capture.takeVideo())
+
+  handle('getHistory', () => engine.getHistory())
+
+  handle('removeHistory', (ids) => {
+    check(
+      ids === undefined || (Array.isArray(ids) && ids.every((id) => typeof id === 'string')),
+      'selection'
+    )
+    return engine.removeHistory(ids as string[] | undefined)
+  })
+
+  handle('revealHistory', async (id) => {
+    check(typeof id === 'string', 'entry')
+    const path = engine.historyPath(id as string)
+    if (!path || !existsSync(path)) return false
+    shell.showItemInFolder(path)
+    return true
+  })
+
+  handle('setWhenDone', (a) => {
+    check(a === 'none' || a === 'sleep' || a === 'shutdown', 'action')
+    return engine.setWhenDone(a as PowerAction)
+  })
+
   handle('browserStatus', async () => ({ seenAt: capture.seenAt() }))
 
   handle('openExtensionFolder', async () => {
@@ -159,9 +187,13 @@ export function registerIpc(
     return engine.checkPlaylist(id as string)
   })
 
-  handle('bulkAction', (a) => {
+  handle('bulkAction', (a, ids) => {
     check(BULK_ACTIONS.includes(a as BulkAction), 'action')
-    return engine.bulkAction(a as BulkAction)
+    check(
+      ids === undefined || (Array.isArray(ids) && ids.every((id) => typeof id === 'string')),
+      'selection'
+    )
+    return engine.bulkAction(a as BulkAction, ids as string[] | undefined)
   })
 
   handle('updateSettings', async (patch) => {

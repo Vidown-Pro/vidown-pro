@@ -20,6 +20,7 @@ let engine: Engine
 let slow = false
 const seen: { host: string; path: string; cookie: string }[] = []
 const logs: string[] = [] // everything the engine logs
+const trashed: string[] = []
 const login = {
   name: 'login',
   value: 'secret42',
@@ -88,6 +89,12 @@ beforeAll(async () => {
     defaultDownloadDir: join(dir, 'Videos'),
     defaultFileDir: join(dir, 'Downloads'),
     isOnline: () => true,
+    // stands in for the Recycle Bin
+    trash: async (path) => {
+      if (path.includes('locked')) throw new Error('in use')
+      trashed.push(path)
+      await rm(path)
+    },
     notify: () => {},
     log: (level, msg, data) => void logs.push(JSON.stringify({ level, msg, data }))
   })
@@ -287,6 +294,59 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     expect(seen.some((s) => s.path === '/redir.zip' && s.cookie.includes('login=secret42'))).toBe(
       true
     )
+  })
+
+  it('"Clear completed" empties the history and leaves every file on disk', async () => {
+    const before = (await engine.getState()).jobs
+    const done = before.filter((j) => j.status === 'completed')
+    const kept = before.filter((j) => j.status !== 'completed').map((j) => j.id)
+    expect(done.length).toBeGreaterThan(0)
+    expect(kept.length).toBeGreaterThan(0) // the failed and cancelled ones from above
+    const files = await readdir(join(dir, 'Downloads'))
+    await engine.bulkAction('clearCompleted')
+    expect((await engine.getState()).jobs.map((j) => j.id)).toEqual(kept)
+    expect(await readdir(join(dir, 'Downloads'))).toEqual(files)
+    for (const j of done.slice(-1)) expect((await readFile(j.filePath!)).length).toBeGreaterThan(0)
+  })
+
+  it('actions with a selection leave every other download alone', async () => {
+    slow = true
+    const a = await add('/resume.zip', 'sel-a.zip')
+    const b = await add('/resume.zip?b', 'sel-b.zip')
+    await waitFor(a.id, (j) => j.status === 'downloading')
+    await waitFor(b.id, (j) => j.status === 'downloading')
+    await engine.bulkAction('pauseAll', [a.id])
+    await waitFor(a.id, (j) => j.status === 'paused')
+    expect((await waitFor(b.id, () => true)).status).toBe('downloading')
+    await engine.bulkAction('deleteSelected') // no selection: must do nothing
+    expect((await engine.getState()).jobs.map((j) => j.id)).toContain(b.id)
+    await engine.bulkAction('deleteSelected', [a.id, b.id])
+    slow = false
+    const ids = (await engine.getState()).jobs.map((j) => j.id)
+    expect(ids).not.toContain(a.id)
+    expect(ids).not.toContain(b.id)
+    await expect(readdir(a.tempDir)).rejects.toThrow()
+    await expect(readdir(b.tempDir)).rejects.toThrow()
+    expect(trashed).toEqual([]) // neither had finished
+  })
+
+  it('"Delete" takes finished files with it, and keeps the row of one that cannot go', async () => {
+    const finish = async (name: string): Promise<Job> => {
+      const job = await add(`/f.zip?${name}`, name)
+      return waitFor(job.id, (j) => j.status === 'completed')
+    }
+    const gone = await finish('gone.zip')
+    const locked = await finish('locked.zip')
+    const other = await finish('other.zip')
+    await expect(engine.bulkAction('deleteSelected', [gone.id, locked.id])).rejects.toThrow(
+      /Could not delete 1 file/
+    )
+    expect(trashed).toEqual([gone.filePath])
+    const ids = (await engine.getState()).jobs.map((j) => j.id)
+    expect(ids).not.toContain(gone.id)
+    expect(ids).toEqual(expect.arrayContaining([locked.id, other.id]))
+    expect((await readFile(other.filePath!)).length).toBe(SIZE)
+    expect((await readFile(locked.filePath!)).length).toBe(SIZE)
   })
 
   it('keeps a file name the user typed', async () => {

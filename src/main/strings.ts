@@ -33,7 +33,13 @@ function arDownloads(n: number): string {
 
 const en = {
   quitTitle: (n: number) => `Quit and pause ${n} download${n === 1 ? '' : 's'}?`,
-  quitDetail: 'They will be ready to resume next time you open the app.',
+  quitDetail: 'You can resume next time you open the app.',
+  powerTitle: {
+    sleep: 'Downloads finished: going to sleep',
+    shutdown: 'Downloads finished: shutting down'
+  },
+  powerDetail: 'This happens in 60 seconds.',
+  powerNow: { sleep: 'Sleep now', shutdown: 'Shut down now' },
   quit: 'Quit',
   cancel: 'Cancel',
   trayShow: 'Show VIDown Pro',
@@ -50,9 +56,9 @@ const en = {
   playlistFailed: (n: number) => `${n} failed`,
   startFailed: 'The app could not start:',
   errors: {
-    network: 'Network problem — retrying automatically.',
+    network: 'Network problem.',
     unavailable: 'This video is unavailable (private, removed, or restricted).',
-    outdated: 'YouTube may have changed — update yt-dlp in Settings.',
+    outdated: 'The site may have changed — update yt-dlp in Settings.',
     botcheck:
       "YouTube wants to confirm you're not a bot. Wait a while, or lower simultaneous downloads in Settings.",
     disk: 'Not enough disk space.',
@@ -67,7 +73,13 @@ const en = {
 
 const ar: typeof en = {
   quitTitle: (n) => `إنهاء التطبيق وإيقاف ${arDownloads(n)} مؤقتًا؟`,
-  quitDetail: 'ستكون جاهزة للاستئناف في المرة القادمة التي تفتح فيها التطبيق.',
+  quitDetail: 'يمكنك الاستئناف في المرة القادمة التي تفتح فيها التطبيق.',
+  powerTitle: {
+    sleep: 'اكتملت التنزيلات: سيدخل الجهاز في السكون',
+    shutdown: 'اكتملت التنزيلات: سيتم إيقاف التشغيل'
+  },
+  powerDetail: 'سيحدث ذلك خلال 60 ثانية.',
+  powerNow: { sleep: 'السكون الآن', shutdown: 'إيقاف التشغيل الآن' },
   quit: 'إنهاء',
   cancel: 'إلغاء',
   trayShow: 'إظهار VIDown Pro',
@@ -83,9 +95,9 @@ const ar: typeof en = {
   playlistFailed: (n) => `التنزيلات الفاشلة: ${n}`,
   startFailed: 'تعذّر تشغيل التطبيق:',
   errors: {
-    network: 'مشكلة في الشبكة — ستتم إعادة المحاولة تلقائيًا.',
+    network: 'مشكلة في الشبكة.',
     unavailable: 'هذا الفيديو غير متاح (خاص أو محذوف أو مقيّد).',
-    outdated: 'ربما تغيّر يوتيوب — حدّث yt-dlp من الإعدادات.',
+    outdated: 'ربما تغيّر الموقع — حدّث yt-dlp من الإعدادات.',
     botcheck:
       'يريد يوتيوب التأكد من أنك لست روبوتًا. انتظر قليلًا أو قلّل التنزيلات المتزامنة من الإعدادات.',
     disk: 'لا توجد مساحة كافية على القرص.',

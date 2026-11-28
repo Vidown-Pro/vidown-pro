@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { Direction } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
@@ -14,6 +14,7 @@ import { isYouTubeUrl, needsPlaylistChoice } from '@shared/url'
 import { Sidebar, type Page } from '@/features/shell/Sidebar'
 import { StatusBar } from '@/features/shell/StatusBar'
 import { SettingsPage } from '@/features/settings/SettingsPage'
+import { HistoryPage } from '@/features/history/HistoryPage'
 import { useAppLanguage } from '@/i18n'
 import { useAppState } from '@/lib/store'
 import { useResolvedTheme } from '@/lib/theme'
@@ -41,6 +42,20 @@ function App(): React.JSX.Element {
     add
   )
   const dragging = useLinkDrop(add)
+  // a link from the browser's player button: always a video page, so no file check first
+  useEffect(() => {
+    const take = (): void => {
+      void window.api.takeVideoLink().then((url) => {
+        if (!url) return
+        const ask = isYouTubeUrl(url) && needsPlaylistChoice(url)
+        setFileUrl(null)
+        setAskChoice(ask ? url : null)
+        setPreview(ask ? null : { url })
+      })
+    }
+    take() // sent before this window was ready
+    return window.api.onVideoLink(take)
+  }, [])
 
   if (!state)
     return (
@@ -63,6 +78,8 @@ function App(): React.JSX.Element {
             <main className="min-h-0 flex-1">
               {page === 'downloads' ? (
                 <DownloadsPage state={state} onAdd={add} />
+              ) : page === 'history' ? (
+                <HistoryPage state={state} onAdd={add} />
               ) : (
                 <SettingsPage state={state} />
               )}

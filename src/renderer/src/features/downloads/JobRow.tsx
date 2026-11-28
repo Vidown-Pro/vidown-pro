@@ -11,15 +11,17 @@ import {
   Trash2,
   X
 } from 'lucide-react'
-import { memo, useState } from 'react'
+import { memo, useContext, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import type { Job, JobAction } from '@shared/types'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ProgressBar } from '@/components/ProgressBar'
 import { StatusPill } from '@/components/StatusPill'
 import { FileIcon } from '@/components/FileIcon'
 import { Thumbnail } from '@/components/Thumbnail'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -38,6 +40,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import i18n, { jobErrorText, stageText } from '@/i18n'
 import { formatBytes, formatDuration, formatEta, ltr, optionsLabel, percent } from '@/lib/format'
 import { cn, errorMessage } from '@/lib/utils'
+import { Held } from '@/lib/hold'
 
 const ACTIVE = new Set(['starting', 'downloading', 'processing', 'pausing'])
 
@@ -81,13 +84,13 @@ function bytesLine(job: Job): string {
   return ltr(`${formatBytes(p.downloaded)}${total}`)
 }
 
-function detail(job: Job): { text: string; tone?: 'error' | 'muted' } {
+function detail(job: Job, held: boolean): { text: string; tone?: 'error' | 'muted' } {
   const t = i18n.t
   const p = job.progress
   switch (job.status) {
     case 'starting':
       if (p?.downloaded) return { text: t('job.connectingWith', { bytes: bytesLine(job) }) }
-      return { text: job.file ? t('job.connectingFile') : t('job.connecting') }
+      return { text: t('job.connecting') }
     case 'downloading':
     case 'pausing':
       return {
@@ -104,8 +107,8 @@ function detail(job: Job): { text: string; tone?: 'error' | 'muted' } {
       return { text: `${p?.stage ? stageText(p.stage) : t('pill.processing')}…` }
     case 'queued':
       return job.error
-        ? { text: jobErrorText(job.error), tone: 'muted' }
-        : { text: t('job.waitingSlot') }
+        ? { text: t('job.willRetry', { error: jobErrorText(job.error) }), tone: 'muted' }
+        : { text: held ? t('job.waitingHeld') : t('job.waitingSlot') }
     case 'paused':
       return {
         text: p?.downloaded ? t('job.downloaded', { bytes: bytesLine(job) }) : t('job.notStarted')
@@ -123,10 +126,16 @@ function detail(job: Job): { text: string; tone?: 'error' | 'muted' } {
     case 'completed':
       if (job.fileMissing) return { text: t('job.fileMissing'), tone: 'error' }
       if (job.alreadyExisted) return { text: t('job.alreadyExisted') }
-      return {
-        text: job.filePath ? t('job.savedAs', { name: job.filePath.split(/[\\/]/).pop() }) : ''
-      }
+      return { text: job.filePath ? savedText(job, job.filePath.split(/[\\/]/).pop()!) : '' }
   }
+}
+
+/** "Saved as …", noting when the site's video couldn't be put in the chosen format. */
+function savedText(job: Job, name: string): string {
+  const wanted = job.options.container
+  if (job.file || job.options.mode !== 'video' || name.toLowerCase().endsWith(`.${wanted}`))
+    return i18n.t('job.savedAs', { name })
+  return i18n.t('job.savedOther', { name, wanted: wanted.toUpperCase() })
 }
 
 function ErrorActions({ job }: { job: Job }): React.JSX.Element {
@@ -187,7 +196,15 @@ function ErrorActions({ job }: { job: Job }): React.JSX.Element {
 }
 
 // memo: progress updates arrive every 250 ms and only the changed job is a new object
-export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Element {
+export const JobRow = memo(function JobRow({
+  job,
+  selected,
+  onSelect
+}: {
+  job: Job
+  selected: boolean
+  onSelect: (ids: string[], on: boolean) => void
+}): React.JSX.Element {
   const { t } = useTranslation()
   const pct = percent(job.progress)
   const active = ACTIVE.has(job.status)
@@ -201,7 +218,7 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
           : active
             ? 'active'
             : 'idle'
-  const d = detail(job)
+  const d = detail(job, useContext(Held))
   const meta = (
     job.file
       ? [
@@ -217,9 +234,26 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
         ]
   ).filter(Boolean)
   const movable = job.status === 'queued' || job.status === 'paused' || job.status === 'interrupted'
+  const [asking, setAsking] = useState<'cancel' | 'replace' | null>(null)
+  // cancelling erases the partial file: ask when there is something to lose
+  const cancel = (): void =>
+    job.progress?.downloaded || job.resumeBytes ? setAsking('cancel') : act(job, 'cancel')
 
   return (
-    <li className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150 hover:bg-muted/50">
+    <li
+      className={cn(
+        'group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150',
+        selected ? 'bg-accent/60' : 'hover:bg-muted/50'
+      )}
+    >
+      {/* the padding widens the click target around the small box */}
+      <label className="-m-2 flex shrink-0 p-2">
+        <Checkbox
+          checked={selected}
+          onCheckedChange={(on) => onSelect([job.id], on === true)}
+          aria-label={t('actions.select', { title: job.title })}
+        />
+      </label>
       {job.file ? (
         <FileIcon name={job.file.name} className="w-24" />
       ) : (
@@ -284,12 +318,7 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
               <FolderOpen />
             </IconAction>
             {job.alreadyExisted && (
-              <IconAction
-                label={t('job.replace')}
-                onClick={() =>
-                  confirm(t('job.replaceConfirm', { title: job.title })) && act(job, 'replace')
-                }
-              >
+              <IconAction label={t('job.replace')} onClick={() => setAsking('replace')}>
                 <RefreshCw />
               </IconAction>
             )}
@@ -300,7 +329,7 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
           job.status === 'paused' ||
           job.status === 'interrupted') &&
           job.status !== 'pausing' && (
-            <IconAction label={t('job.cancel')} onClick={() => act(job, 'cancel')}>
+            <IconAction label={t('job.cancel')} onClick={cancel}>
               <X />
             </IconAction>
           )}
@@ -328,6 +357,24 @@ export const JobRow = memo(function JobRow({ job }: { job: Job }): React.JSX.Ele
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <ConfirmDialog
+        open={asking === 'cancel'}
+        title={t('job.cancelTitle')}
+        body={t('job.cancelBody', { title: job.title })}
+        keep={t('job.keep')}
+        confirm={t('job.cancelYes')}
+        onConfirm={() => act(job, 'cancel')}
+        onClose={() => setAsking(null)}
+      />
+      <ConfirmDialog
+        open={asking === 'replace'}
+        title={t('job.replace')}
+        body={t('job.replaceConfirm', { title: job.title })}
+        keep={t('actions.cancel')}
+        confirm={t('job.replaceYes')}
+        onConfirm={() => act(job, 'replace')}
+        onClose={() => setAsking(null)}
+      />
     </li>
   )
 })

@@ -508,6 +508,66 @@ describe('Scheduler after a crash', () => {
   })
 })
 
+describe('waiting, data used and "all done"', () => {
+  let allowed: boolean
+  let used: number
+  let ends: number
+  async function wired(jobs: Job[]): Promise<void> {
+    await setup(jobs)
+    allowed = true
+    used = 0
+    ends = 0
+    Object.assign((sched as unknown as { deps: object }).deps, {
+      allowed: () => allowed,
+      downloaded: (n: number) => (used += n),
+      ended: () => ends++
+    })
+  }
+
+  it('starts nothing while held, and puts a running download back in the queue', async () => {
+    await wired([mkJob(1)])
+    allowed = false
+    sched.tick()
+    expect(runs).toHaveLength(0)
+    allowed = true
+    sched.tick()
+    runs[0].out(prog(100))
+    allowed = false
+    await sched.suspend()
+    await settle()
+    expect(runs[0].kills).toBe(1)
+    expect(job('j1')).toMatchObject({ status: 'queued', progress: { downloaded: 100 } })
+    allowed = true
+    sched.tick()
+    expect(runs).toHaveLength(2)
+  })
+
+  it('counts only new bytes: across both parts, and not again after a resume', async () => {
+    await wired([mkJob(1)])
+    sched.tick()
+    runs[0].out(prog(100))
+    runs[0].out(prog(600))
+    runs[0].out(prog(1000, { status: 'finished' }))
+    runs[0].out(prog(50)) // the audio part starts from zero
+    runs[0].out(prog(80))
+    expect(used).toBe(1080)
+    await sched.pause('j1')
+    await settle()
+    sched.resume('j1')
+    runs[1].out(prog(1000, { status: 'finished' })) // the video part was already there
+    runs[1].out(prog(90))
+    expect(used).toBe(1090)
+  })
+
+  it('says when a download finishes or gives up', async () => {
+    await wired([mkJob(1)])
+    sched.tick()
+    runs[0].exit(1, ['ERROR: something odd'])
+    await settle()
+    expect(ends).toBe(1)
+  })
+})
+
 describe('Scheduler failures', () => {
   const NET = ['ERROR: [download] Got error: The read operation timed out']
 

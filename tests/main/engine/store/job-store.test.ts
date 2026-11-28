@@ -110,8 +110,8 @@ describe('JobStore', () => {
       mkJob(1, { status: 'failed' }),
       mkJob(2, { key: 'Youtube:v1', status: 'completed', finishedAt: 5 })
     ])
-    expect(s.findCompleted('Youtube:v1')?.id).toBe('j2')
-    expect(s.findCompleted('Youtube:v9')).toBeUndefined()
+    expect(s.downloadedAt('Youtube:v1')).toBe(s.get('j2')!.finishedAt)
+    expect(s.downloadedAt('Youtube:v9')).toBeUndefined()
   })
 
   it('saves settings patches', async () => {

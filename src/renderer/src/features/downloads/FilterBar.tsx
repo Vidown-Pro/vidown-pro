@@ -1,10 +1,9 @@
-import { RotateCcw, Search } from 'lucide-react'
+import { Search } from 'lucide-react'
+import { Tabs } from 'radix-ui'
 import { useTranslation } from 'react-i18next'
 import type { Job } from '@shared/types'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { filterCounts, type Filter } from '@/lib/filter'
-import { cn } from '@/lib/utils'
 
 const TABS: Filter[] = ['all', 'active', 'queued', 'paused', 'completed', 'failed']
 
@@ -20,34 +19,26 @@ export function FilterBar({ jobs, filter, onFilter, query, onQuery }: Props): Re
   const { t } = useTranslation()
   const counts = filterCounts(jobs)
   return (
-    <div className="flex items-center gap-2 px-5 pt-3">
-      <div role="tablist" aria-label={t('filter.label')} className="flex gap-0.5">
-        {TABS.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={filter === id}
-            onClick={() => onFilter(id)}
-            className={cn(
-              'flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              filter === id
-                ? 'bg-accent text-accent-foreground'
-                : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-            )}
-          >
-            {t(`filter.${id}`)}
-            {counts[id] > 0 && (
-              <span className="text-[11px] opacity-70 tabular-nums">{counts[id]}</span>
-            )}
-          </button>
-        ))}
-      </div>
-      {filter === 'failed' && counts.failed > 0 && (
-        <Button variant="ghost" size="xs" onClick={() => window.api.bulkAction('retryFailed')}>
-          <RotateCcw aria-hidden /> {t('filter.retryFailed')}
-        </Button>
-      )}
+    // wraps in a narrow window (or with long translated labels) instead of squeezing the search box
+    <div className="flex flex-wrap items-center gap-2 px-5 pt-3">
+      <Tabs.Root value={filter} onValueChange={(v) => onFilter(v as Filter)}>
+        <Tabs.List aria-label={t('filter.label')} className="flex gap-0.5">
+          {TABS.map((id) => (
+            <Tabs.Trigger
+              key={id}
+              value={id}
+              // the list below is not a panel per tab
+              aria-controls={undefined}
+              className="flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=active]:bg-accent data-[state=active]:text-accent-foreground"
+            >
+              {t(`filter.${id}`)}
+              {counts[id] > 0 && (
+                <span className="text-[11px] opacity-70 tabular-nums">{counts[id]}</span>
+              )}
+            </Tabs.Trigger>
+          ))}
+        </Tabs.List>
+      </Tabs.Root>
       <div className="relative ms-auto w-56">
         <Search
           aria-hidden

@@ -1,32 +1,42 @@
 import { randomUUID } from 'node:crypto'
-import { access, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { access, mkdir, readdir, rm, rmdir, stat, writeFile } from 'node:fs/promises'
+import { basename, dirname, join } from 'node:path'
 import type { Api } from '@shared/ipc'
+import { ownsFile } from '@shared/jobs'
+import { inWindow } from '@shared/schedule'
 import { DEFAULT_OPTIONS } from '@shared/presets'
 import type {
   AddFileRequest,
   AddResult,
+  BrowserCookie,
   FileHeaders,
   FileProbe,
+  Hold,
   Job,
   JobError,
   JobStatus,
+  PowerAction,
   Preview,
+  PreviewResult,
   Settings,
-  StatusInfo
+  StatusInfo,
+  Stream,
+  VideoPage
 } from '@shared/types'
 import { validateSettingsPatch } from '../validate'
 import { hostOf, needsPlaylistChoice } from '@shared/url'
-import { buildJobs, newPlaylistKeys } from './add-jobs'
+import { buildJobs, newPlaylistKeys, sanitizeFolderName } from './add-jobs'
 import { buildAria2Args } from './aria2/args'
 import { cookiesToNetscape } from './aria2/cookies'
 import { markFromInternet, moveIntoPlace, safeFileName } from './aria2/files'
 import { probeFile } from './aria2/probe'
 import { ensureHiddenDir } from './hidden-dir'
-import { fetchPreview } from './preview'
+import { fetchPreview, previewPageOrStream } from './preview'
 import { checkMissingFiles, reconcile } from './recovery'
 import { Scheduler } from './scheduler'
 import { JobStore } from './store/job-store'
+import { UsageStore } from './store/usage'
+import { sidecarSubtitles } from './subtitles'
 import { prepareTools, toolVersions, updateYtDlp } from './tools'
 import { buildDownloadArgs, perDownloadRate } from './ytdlp/args'
 import { isToolProcess, killTree, runYtDlp, type RunHandle } from './ytdlp/process'
@@ -37,6 +47,12 @@ export interface EngineDeps {
   defaultDownloadDir: string
   defaultFileDir: string
   isOnline(): boolean
+  /** moves a file to the Recycle Bin */
+  trash(path: string): Promise<void>
+  /** whether Windows says the connection is metered (asked only while that setting is on) */
+  isMetered?(): Promise<boolean>
+  /** every download has finished and the user asked for this to happen then */
+  allDone?(action: Exclude<PowerAction, 'none'>): void
   /** subject = video or playlist title; the main process words it in the UI language. failed = a playlist's failed videos */
   notify(
     kind: 'completed' | 'failed' | 'playlistCompleted',
@@ -55,18 +71,24 @@ export interface Engine extends Omit<
   | 'captureInfo'
   | 'captureDecide'
   | 'browserStatus'
+  | 'takeVideoLink'
+  | 'onVideoLink'
   | 'openExtensionFolder'
   | 'addFile'
+  | 'revealHistory'
 > {
   activeCount(): number
   filePath(id: string): string | undefined
   hasJob(id: string): boolean
   hasGroup(id: string): boolean
+  historyPath(id: string): string | undefined
   settings(): Settings
   /** the capture popup passes the browser's cookies along; the renderer never can */
   probeFile(url: string, headers?: FileHeaders): Promise<FileProbe>
   /** `known` = a probe the app made itself (the capture popup); the renderer's call looks it up by link */
   addFile(req: AddFileRequest, known?: KnownFile): Promise<AddResult>
+  /** the browser sent this video page: its preview and downloads use what came with it (memory only) */
+  rememberPage(url: string, page: VideoPage): void
   /** live counts for the tray tooltip */
   summary(): { active: number; queued: number; speed: number }
   shutdown(): Promise<void>
@@ -106,6 +128,10 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
   // data folder (not synced to the cloud, unlike the folder a user saves to), deleted with the job.
   const cookiesDir = join(deps.dataDir, 'cookies')
   const cookieFile = (id: string): string => join(cookiesDir, `${id}.txt`)
+  const writeCookies = async (file: string, cookies: BrowserCookie[]): Promise<void> => {
+    await mkdir(cookiesDir, { recursive: true })
+    await writeFile(file, cookiesToNetscape(cookies))
+  }
   /** A job's partial files, and its cookie file if it has one. */
   const dropJobFiles = async (job: Job): Promise<void> => {
     await Promise.all([
@@ -124,11 +150,27 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     )
     .catch(() => {}) // no folder yet
 
+  const usage = await UsageStore.load(deps.dataDir)
   const status: StatusInfo = {
     online: deps.isOnline(),
     tools: {},
-    interruptedOnStartup: interrupted
+    interruptedOnStartup: interrupted,
+    whenDone: 'none',
+    usage: usage.totals()
   }
+  let metered = false
+  /** why nothing may download right now, if so */
+  const holdNow = (): Hold | undefined => {
+    const s = store.settings()
+    if (s.scheduleEnabled && !inWindow(new Date(), s.scheduleFrom, s.scheduleTo)) return 'schedule'
+    if (s.pauseOnMetered && metered) return 'metered'
+    return undefined
+  }
+  const askMetered = async (): Promise<void> => {
+    metered = store.settings().pauseOnMetered && !!(await deps.isMetered?.())
+  }
+  await askMetered() // before the first download can start
+  status.hold = holdNow()
   const statusListeners = new Set<(s: StatusInfo) => void>()
   const emitStatus = (): void => statusListeners.forEach((cb) => cb({ ...status }))
   void toolVersions(tools).then((v) => {
@@ -194,12 +236,26 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
           formatId: job.formatId,
           forceOverwrite: job.forceOverwrite,
           outputTemplate: job.outputTemplate,
-          rateLimit: rateLimit()
+          rateLimit: rateLimit(),
+          web: job.web && {
+            ...job.web,
+            cookieFile: job.web.hasCookies ? cookieFile(job.id) : undefined
+          }
         }),
         onLine
       )
     },
     isOnline: () => status.online,
+    allowed: () => !holdNow(),
+    downloaded: (bytes) => usage.add(bytes),
+    ended: () => {
+      const action = status.whenDone
+      if (!action || action === 'none') return
+      if (store.jobs().some((j) => j.status === 'queued' || ACTIVE.includes(j.status))) return
+      status.whenDone = 'none' // once
+      emitStatus()
+      deps.allDone?.(action)
+    },
     statFile: async (p) => {
       try {
         const s = await stat(p)
@@ -215,7 +271,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
           'warn',
           'job failed',
           // a file link can carry a one-time key, and aria2's error text repeats the whole link: log only the site
-          job.file
+          // (the same goes for a video stream the browser sent)
+          job.file || job.web
             ? {
                 id: job.id,
                 host: hostOf(job.url),
@@ -235,13 +292,20 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
   })
 
   const tickTimer = setInterval(() => scheduler.tick(), 1000)
-  const onlineTimer = setInterval(() => {
-    const online = deps.isOnline()
-    if (online === status.online) return
-    status.online = online
-    emitStatus()
-    scheduler.tick()
-  }, 3000)
+  /** Publishes changes to the connection, the hold and the data used; acts on them. */
+  const refresh = (): void => {
+    const next = { online: deps.isOnline(), hold: holdNow(), usage: usage.totals() }
+    const changed =
+      next.online !== status.online ||
+      next.hold !== status.hold ||
+      next.usage.today !== status.usage?.today
+    Object.assign(status, next)
+    if (changed) emitStatus()
+    if (next.hold) void scheduler.suspend()
+    else scheduler.tick()
+  }
+  const onlineTimer = setInterval(refresh, 3000)
+  const meteredTimer = setInterval(() => void askMetered(), 20_000)
   // after a crash, wait for the user's answer to the banner before starting anything
   if (interrupted) scheduler.hold()
   scheduler.tick()
@@ -264,7 +328,9 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     if (previews.size > PREVIEW_CACHE) previews.delete(previews.keys().next().value!)
   }
   const probes = new Map<string, KnownFile>()
-  const downloadedAt = (key: string): number | undefined => store.findCompleted(key)?.finishedAt
+  const pages = new Map<string, VideoPage>() // video pages the browser sent, by link
+  const streamUsed = new Map<string, Stream>() // previews that came from a stream, not the page itself
+  const downloadedAt = (key: string): number | undefined => store.downloadedAt(key)
   const removeJob = async (job: Job): Promise<void> => {
     if (ACTIVE.includes(job.status))
       throw new Error('Pause or cancel the download before removing it.')
@@ -273,13 +339,59 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     await dropJobFiles(job)
   }
 
+  const dropEmptyGroups = (): void => {
+    for (const g of store.groups())
+      if (!store.jobs().some((j) => j.groupId === g.id)) store.removeGroup(g.id)
+  }
+  /** Cancels and removes these downloads. A file that can't be deleted keeps its row in the list. */
+  const deleteJobs = async (ids: Set<string>): Promise<void> => {
+    await scheduler.cancelAndWait([...ids])
+    // a file another download in the list also points to is not this one's to delete
+    const kept = new Set(
+      store
+        .jobs()
+        .filter((j) => !ids.has(j.id))
+        .map((j) => j.filePath?.toLowerCase())
+    )
+    let failed = 0
+    const folders = new Map(store.groups().map((g) => [g.id, sanitizeFolderName(g.title)]))
+    for (const job of store.jobs().filter((j) => ids.has(j.id))) {
+      if (ownsFile(job) && !kept.has(job.filePath!.toLowerCase())) {
+        try {
+          const subtitles = await sidecarSubtitles(job)
+          await deps.trash(job.filePath!)
+          for (const s of subtitles) await deps.trash(s).catch(() => {})
+        } catch (e) {
+          const stillThere = await access(job.filePath!).then(
+            () => true,
+            () => false
+          )
+          if (stillThere) {
+            failed++
+            deps.log('warn', 'could not delete a file', { id: job.id, error: String(e) })
+            continue
+          }
+        }
+      }
+      await removeJob(job)
+      store.history.remove(new Set([job.id]))
+      if (job.groupId && basename(job.outDir) === folders.get(job.groupId))
+        await rmdir(job.outDir).catch(() => {}) // only goes if the playlist folder is now empty
+    }
+    dropEmptyGroups()
+    if (failed)
+      throw new Error(
+        `Could not delete ${failed} file(s). They are still in the list: close any app using them and try again.`
+      )
+  }
+
   return {
     async getState() {
       return {
         jobs: store.jobs(),
         groups: store.groups(),
         settings: store.settings(),
-        status: { ...status }
+        status: { ...status, usage: usage.totals() }
       }
     },
 
@@ -287,10 +399,34 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       const key = cacheKey(url, choice)
       const lookup = new AbortController()
       lookups.set(key, lookup)
-      const r = await fetchPreview(tools, url, choice, lookup.signal).finally(() => {
+      const look = async (target: string, headers?: FileHeaders): Promise<PreviewResult> => {
+        // no job yet, so the cookies go in a file that lives only as long as the lookup
+        const cookies = headers?.cookies?.length
+          ? join(cookiesDir, `preview-${randomUUID()}.txt`)
+          : undefined
+        if (cookies) await writeCookies(cookies, headers!.cookies!)
+        try {
+          return await fetchPreview(tools, target, choice, lookup.signal, {
+            referer: headers?.referer,
+            origin: headers?.origin,
+            userAgent: headers?.userAgent,
+            cookieFile: cookies
+          })
+        } finally {
+          if (cookies) await rm(cookies, { force: true })
+        }
+      }
+      const { result: r, stream } = await previewPageOrStream(
+        url,
+        pages.get(url),
+        look,
+        () => lookup.signal.aborted
+      ).finally(() => {
         if (lookups.get(key) === lookup) lookups.delete(key)
       })
       if (lookup.signal.aborted) return r // the preview was closed; nothing to log or remember
+      if (stream) streamUsed.set(key, stream)
+      else streamUsed.delete(key)
       if (!r.ok) {
         deps.log('warn', 'preview failed', { url, error: r.error })
         return r
@@ -319,9 +455,24 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
         Date.now(),
         randomUUID
       )
+      const stream = streamUsed.get(cacheKey(req.url, req.choice))
+      const headers = stream?.headers ?? pages.get(req.url)?.headers
+      if (headers)
+        for (const job of jobs) {
+          if (stream) job.url = stream.url
+          const { cookies, ...rest } = headers
+          job.web = { ...rest, ...(cookies?.length && { hasCookies: true }) }
+          if (cookies?.length) await writeCookies(cookieFile(job.id), cookies)
+        }
       if (jobs.length) store.add(jobs, group)
       scheduler.release()
       return { added: jobs.length, duplicates }
+    },
+
+    rememberPage(url, page) {
+      pages.delete(url)
+      pages.set(url, page)
+      if (pages.size > PREVIEW_CACHE) pages.delete(pages.keys().next().value!)
     },
 
     async probeFile(url, headers) {
@@ -369,8 +520,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       }
       if (job.file?.hasCookies) {
         // not into jobs.json, and not next to the download (that folder may sync to the cloud)
-        await mkdir(cookiesDir, { recursive: true })
-        await writeFile(cookieFile(id), cookiesToNetscape(hit.headers!.cookies!))
+        await writeCookies(cookieFile(id), hit.headers!.cookies!)
       }
       store.add([job])
       if (req.outDir !== s.fileDownloadDir) store.setSettings({ fileDownloadDir: req.outDir })
@@ -394,13 +544,16 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     },
 
     async checkPlaylist(id) {
-      const group = store.groups().find((g) => g.id === id)
+      // a playlist that left the list is still known from the history
+      const saved = store.history.playlist(id)
+      const listed = store.groups().find((g) => g.id === id)
+      const group = listed ?? saved?.group
       const groupJobs = store
         .jobs()
         .filter((j) => j.groupId === id)
         .sort((a, b) => a.queueOrder - b.queueOrder)
-      if (!group || !groupJobs.length)
-        throw new Error('This playlist has no videos left in the list.')
+      const model = groupJobs[0] ?? saved
+      if (!group || !model) throw new Error('This playlist has no videos left in the list.')
       const r = await fetchPreview(
         tools,
         group.url,
@@ -409,10 +562,11 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       if (!r.ok) throw new Error(r.error.message)
       if (r.preview.kind !== 'playlist')
         throw new Error('This link no longer points to a playlist.')
-      const selectedKeys = newPlaylistKeys(r.preview, groupJobs, store.jobs())
+      const before = store.history.all().entries.map((e) => e.key)
+      const selectedKeys = newPlaylistKeys(r.preview, groupJobs, store.jobs(), before)
       if (!selectedKeys.length) return { added: 0 }
       // same options and folder as the videos already queued from this playlist
-      const { options, outDir } = groupJobs[0]
+      const { options, outDir } = model
       const { jobs } = buildJobs(
         r.preview,
         { url: group.url, selectedKeys, options },
@@ -422,7 +576,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
         randomUUID,
         { groupId: id, outDir }
       )
-      if (jobs.length) store.add(jobs)
+      if (jobs.length) store.add(jobs, listed ? undefined : group)
       scheduler.release()
       return { added: jobs.length }
     },
@@ -440,19 +594,30 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       if (a === 'remove' && !store.jobs().some((j) => j.groupId === id)) store.removeGroup(id)
     },
 
-    async bulkAction(a) {
+    async bulkAction(a, ids) {
+      const only = ids && new Set(ids)
+      const chosen = (): Job[] => store.jobs().filter((j) => !only || only.has(j.id))
+      if (a === 'deleteSelected') {
+        if (only) await deleteJobs(only) // never "everything" by default
+        return
+      }
       if (a === 'pauseAll') {
         await scheduler.pauseMany(
-          store
-            .jobs()
+          chosen()
             .filter((j) => j.status === 'queued' || ACTIVE.includes(j.status))
             .map((j) => j.id)
         )
         return
       }
+      if (a === 'clearCompleted') {
+        // removeJob deletes partial files only: what was downloaded stays on disk
+        for (const j of chosen()) if (j.status === 'completed') await removeJob(j)
+        dropEmptyGroups()
+        return
+      }
       if (a === 'resumeInterrupted') return scheduler.resumeInterrupted()
       if (a === 'keepInterrupted') return scheduler.keepInterrupted()
-      for (const j of store.jobs()) {
+      for (const j of chosen()) {
         if (a === 'resumeAll' && (j.status === 'paused' || j.status === 'interrupted'))
           scheduler.resume(j.id)
         else if (a === 'retryFailed' && j.status === 'failed') scheduler.retry(j.id)
@@ -461,7 +626,8 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
 
     async updateSettings(patch) {
       const s = store.setSettings(validateSettingsPatch(patch))
-      scheduler.tick()
+      if (patch.pauseOnMetered !== undefined) await askMetered()
+      refresh()
       return s
     },
 
@@ -475,6 +641,19 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
       return r
     },
 
+    async getHistory() {
+      return store.history.all()
+    },
+    async removeHistory(ids) {
+      if (ids) store.history.remove(new Set(ids))
+      else store.history.clear()
+    },
+    async setWhenDone(action) {
+      status.whenDone = action
+      emitStatus()
+    },
+    historyPath: (id) => store.history.all().entries.find((e) => e.id === id)?.filePath,
+
     onJobs: (cb) => store.onChange(cb),
     onStatus: (cb) => {
       statusListeners.add(cb)
@@ -483,7 +662,7 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     activeCount: () => scheduler.activeCount(),
     filePath: (id) => store.get(id)?.filePath,
     hasJob: (id) => !!store.get(id),
-    hasGroup: (id) => store.groups().some((g) => g.id === id),
+    hasGroup: (id) => store.groups().some((g) => g.id === id) || !!store.history.playlist(id),
     settings: () => store.settings(),
     summary: () => {
       const jobs = store.jobs()
@@ -497,7 +676,9 @@ export async function createEngine(deps: EngineDeps): Promise<Engine> {
     async shutdown() {
       clearInterval(tickTimer)
       clearInterval(onlineTimer)
+      clearInterval(meteredTimer)
       await scheduler.shutdown()
+      await usage.flush()
     }
   }
 }
