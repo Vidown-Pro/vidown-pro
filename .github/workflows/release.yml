@@ -1,0 +1,31 @@
+name: Release
+
+# Push a version tag (npm version patch && git push --follow-tags) to build the installer and publish it
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # the app is Windows-only, and so is its installer
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run fetch-bin
+      - run: npm run build:win
+      # aria2 is GPL: its source goes next to the installer that bundles it
+      - run: curl -fsSLO https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0.tar.xz
+      - run: gh release create "$GITHUB_REF_NAME" dist/*-setup.exe aria2-1.37.0.tar.xz --generate-notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
