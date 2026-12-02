@@ -1,5 +1,8 @@
 appId: com.vidownpro.app
 productName: VIDown Pro
+# a one-click per-user installer names its install folder after the package "name"; the repo keeps yt-downloader
+extraMetadata:
+  name: vidown-pro
 directories:
   buildResources: build
   output: dist
