@@ -41,9 +41,15 @@ export function nameFromUrl(url: string): string {
   }
 }
 
+/**
+ * A browser sends a cookie's Arabic or Chinese text as raw UTF-8 bytes. fetch rejects any character
+ * past Latin-1 outright (the whole probe failed), but sends Latin-1 characters as single bytes: so give it the bytes.
+ */
+const utf8Bytes = (s: string): string => Buffer.from(s, 'utf8').toString('latin1')
+
 export function requestHeaders(h: FileHeaders = {}): Record<string, string> {
   return {
-    ...(h.cookies?.length && { Cookie: cookieHeader(h.cookies) }),
+    ...(h.cookies?.length && { Cookie: utf8Bytes(cookieHeader(h.cookies)) }),
     ...(h.referer && { Referer: h.referer }),
     ...(h.userAgent && { 'User-Agent': h.userAgent })
   }
@@ -86,12 +92,14 @@ export async function probeFile(
       mime,
       isPage: mime === 'text/html' || mime === 'application/xhtml+xml'
     }
-  } catch {
+  } catch (e) {
+    // only the code (ECONNRESET, ENOTFOUND, a certificate error) goes in the log: a message can hold the link
+    const why = (e as { cause?: { code?: string } }).cause?.code ?? (e as Error).name
     return {
       ...fallback,
       error: ctl.signal.aborted
         ? 'The server took too long to answer.'
-        : 'Could not reach the server.'
+        : `Could not reach the server (${why}).`
     }
   } finally {
     clearTimeout(timer)

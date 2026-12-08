@@ -250,6 +250,20 @@ describe('file downloads (local server)', { timeout: 60_000 }, () => {
     expect(await readdir(cookiesDir)).not.toContain(`${job.id}.txt`)
   })
 
+  it('a cookie with Arabic text goes out as UTF-8, like the browser sends it (it used to fail the probe)', async () => {
+    const url = base + '/login.zip?utf8'
+    const cookies = [login, { ...login, name: 'lang', value: 'عربي' }]
+    expect((await engine.probeFile(url, { cookies })).error).toBeUndefined()
+    await engine.addFile({ url, name: 'utf8.zip', outDir: join(dir, 'Downloads') })
+    const job = (await engine.getState()).jobs.find((j) => j.url === url)!
+    expect((await waitFor(job.id, (j) => j.status === 'completed')).status).toBe('completed')
+    // the probe (fetch) and the download (aria2c) both sent the same bytes the browser would
+    const sent = seen.filter((s) => s.path === '/login.zip?utf8').map((s) => s.cookie)
+    expect(sent.length).toBeGreaterThan(1)
+    for (const c of sent.map((s) => Buffer.from(s, 'latin1').toString('utf8').split(/;\s*/)))
+      expect(c).toEqual(expect.arrayContaining(['login=secret42', 'lang=عربي']))
+  })
+
   it('cancelling a login download deletes its cookie file', async () => {
     const url = base + '/login.zip?again'
     await engine.probeFile(url, { cookies: [login] })
